@@ -51,7 +51,7 @@ Pinocchio programs, frontend, testing (LiteSVM/Mollusk), and program security.
 | `src/jupiter.ts` | Jupiter Predict adapter + provenance-stamped capture |
 | `src/anchor.ts` | On-chain anchor via `@solana/kit` + SPL Memo |
 | `src/mcp-server.ts` | Read-only MCP server (`verify_chain`, `score_calibration`) |
-| `src/x402-server.ts` | x402 pay-per-verify HTTP server (`x402-solana@2.0.4`; env-configured) |
+| `src/x402-server.ts` | x402 pay-per-verify HTTP server (`x402-solana@2.0.4`, **optional dep, lazy-loaded**) |
 | `src/attestation.ts` | Self-hashed reputation attestation (registry-ready evidence) |
 
 ## Installation
@@ -97,7 +97,8 @@ npm run verify-chain # builds a chain, verifies it, tampers, shows detection
 npm run score        # calibration report over REAL captured Jupiter Predict outcomes
 npm run attest       # ledger -> verify -> score (real outcomes) -> self-hashed reputation attestation
 npm run anchor       # anchors the chain head on devnet -> real signature (needs a funded key)
-npm run x402-serve   # pay-per-verify HTTP server (needs X402_TREASURY_ADDRESS + X402_FACILITATOR_URL)
+npm run x402-serve   # OPTIONAL pay-per-verify server: first `npm i x402-solana @solana/web3.js @solana/spl-token`,
+                     # then set X402_TREASURY_ADDRESS + X402_FACILITATOR_URL
 ```
 
 ## Default Stack (June 2026)

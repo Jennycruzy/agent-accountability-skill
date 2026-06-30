@@ -44,14 +44,20 @@ Reference: [`src/x402-server.ts`](../src/x402-server.ts). Verified 2026-06-30 ag
 v2 `PAYMENT-SIGNATURE` header, `getDefaultTokenAsset` for the USDC mint (not hardcoded).
 
 ```bash
+# x402 is OPTIONAL — its Solana stack is not pulled by the core spine. Install it only to run the server:
+npm install x402-solana @solana/web3.js @solana/spl-token
 X402_TREASURY_ADDRESS=<wallet> X402_FACILITATOR_URL=<facilitator> npm run x402-serve
 # POST /verify-chain  POST /score   (GET /healthz is free)
 ```
 
-Nothing is hardcoded (network, treasury, facilitator, price, RPC, keys are env). The same pure read path
-is sold — nothing signs an agent decision. A live 402 challenge **and** settlement need a reachable
-facilitator + a real treasury; no facilitator response or settlement signature is ever fabricated (a
-settlement `transaction` appears only when a real on-chain payment settled).
+These three packages live in `optionalDependencies` and are loaded **lazily** (dynamic import) only when
+the server runs, so spine-only users can `npm install --omit=optional` and never carry a second Solana SDK
+(the spine uses `@solana/kit`). The project type-checks and the spine runs with x402 absent; running the
+server without it throws one clear install error. Nothing is hardcoded (network, treasury, facilitator,
+price, RPC, keys are env). The same pure read path is sold — nothing signs an agent decision. A live 402
+challenge **and** settlement need a reachable facilitator + a real treasury; no facilitator response or
+settlement signature is ever fabricated (a settlement `transaction` appears only when a real on-chain
+payment settled).
 
 ### Reputation attestation (registry-ready evidence)
 Bind the tamper-evident chain head + calibration-over-real-outcomes into one canonical, self-hashed

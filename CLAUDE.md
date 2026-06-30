@@ -21,7 +21,7 @@ and whether it's actually any good?"
 | Hashing | SHA-256 over canonical JSON | Node `crypto`; deterministic serialization |
 | Calibration data | Jupiter Predict REST `api.jup.ag/prediction/v1` | `x-api-key`; **US/SK IP-blocked** |
 | MCP | `@modelcontextprotocol/sdk` 1.29.0 | read-only verify/score tools |
-| x402 | `x402-solana` 2.0.4 | pay-per-verify; treasury/facilitator/price from env |
+| x402 | `x402-solana` 2.0.4 | pay-per-verify; **optional dep, lazy-loaded**; treasury/facilitator/price from env |
 | Testing | Vitest | pure spine + tamper test |
 
 ## Non-Negotiables

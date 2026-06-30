@@ -1,11 +1,17 @@
 /**
  * x402 pay-per-verify — charge a micro-USDC fee to run the read path (verify a ledger / score an agent)
- * over HTTP, settling on Solana via the x402 protocol. Promoted from roadmap to GO now that a Solana
- * facilitator package is verifiable.
+ * over HTTP, settling on Solana via the x402 protocol.
+ *
+ * OPTIONAL INTEGRATION. The core spine (ledger / scoring / MCP) does NOT depend on this. The Solana x402
+ * stack (`x402-solana`, `@solana/web3.js`, `@solana/spl-token`) lives in `optionalDependencies` and is
+ * loaded LAZILY here via dynamic import, so:
+ *   - someone running only the spine can `npm install --omit=optional` and never pull a second Solana SDK;
+ *   - this module type-checks and is importable without the x402 packages present (types below are local);
+ *   - running the server without them throws one clear "install" error instead of a cryptic resolve fail.
  *
  * Verified 2026-06-30 against `x402-solana@2.0.4` (published 2026-02-16):
  *   server API : X402PaymentHandler { extractPayment, createPaymentRequirements, create402Response,
- *                verifyPayment, settlePayment } — see node_modules/x402-solana/dist/server/index.d.ts
+ *                verifyPayment, settlePayment } — node_modules/x402-solana/dist/server/index.d.ts
  *   header     : v2 uses `PAYMENT-SIGNATURE` (handled inside extractPayment).
  *   helpers    : getDefaultTokenAsset(network) → USDC mint/decimals; toAtomicUnits(amount, decimals).
  *   networks   : "solana" | "solana-devnet".
@@ -13,25 +19,41 @@
  * Honesty:
  *  - The COMPUTE is the same pure read path as the MCP/CLI — nothing here signs an agent decision.
  *  - A real 402 challenge AND settlement require a reachable facilitator (`X402_FACILITATOR_URL`) and a
- *    real treasury (`X402_TREASURY_ADDRESS`); `createPaymentRequirements` calls the facilitator for the
- *    fee payer. No facilitator response, payer, or settlement `transaction` is ever fabricated — a
- *    settlement signature appears only when a real on-chain payment settled.
+ *    real treasury (`X402_TREASURY_ADDRESS`). No facilitator response, payer, or settlement `transaction`
+ *    is ever fabricated — a settlement signature appears only when a real on-chain payment settled.
  *  - Nothing is hardcoded: network, treasury, facilitator, price, RPC, and API keys are env/config.
  */
 
 import { createServer, type IncomingMessage, type ServerResponse } from "node:http";
-import {
-  X402PaymentHandler,
-  type RouteConfig,
-  type PaymentRequirements,
-  type VerifyResponse,
-  type SettleResponse,
-} from "x402-solana/server";
-import { getDefaultTokenAsset, toAtomicUnits } from "x402-solana/utils";
 import { verifyChain, type LedgerEntry } from "./ledger.js";
 import { scoreCalibration, toScoredDecision } from "./calibration.js";
 
 export type SolanaNetworkSimple = "solana" | "solana-devnet";
+
+// Local, structural mirrors of the x402-solana shapes we use (verified against its .d.ts). Declaring them
+// here keeps this module — and the whole project — type-checkable WITHOUT the optional packages installed.
+export interface TokenAsset {
+  address: string;
+  decimals: number;
+}
+export interface RouteConfig {
+  amount: string;
+  asset: TokenAsset;
+  description?: string;
+  mimeType?: string;
+  maxTimeoutSeconds?: number;
+}
+export type PaymentRequirements = Record<string, unknown>;
+export interface VerifyResponse {
+  isValid: boolean;
+  invalidReason?: string;
+}
+export interface SettleResponse {
+  success: boolean;
+  errorReason?: string;
+  transaction: string;
+  payer?: string;
+}
 
 export interface X402ServiceConfig {
   network: SolanaNetworkSimple;
@@ -53,6 +75,36 @@ export interface PaymentGate {
   create402Response(requirements: PaymentRequirements, resourceUrl: string): { status: 402; body: unknown };
   verifyPayment(header: string, requirements: PaymentRequirements): Promise<VerifyResponse>;
   settlePayment(header: string, requirements: PaymentRequirements): Promise<SettleResponse>;
+}
+
+/** Helpers the route config needs from the optional package. */
+interface X402Utils {
+  getDefaultTokenAsset(network: string): TokenAsset;
+  toAtomicUnits(amount: number, decimals: number): string;
+}
+
+const INSTALL_HINT =
+  "x402 integration is optional and not installed. Install it to run the pay-per-verify server:\n" +
+  "  npm install x402-solana @solana/web3.js @solana/spl-token";
+
+/**
+ * Lazily load the optional x402-solana modules, with a clear error if they were omitted. The specifiers
+ * are held in variables on purpose: a non-literal `import()` makes TypeScript treat the result as `any`
+ * and skip module resolution, so the whole project still type-checks when the optional packages are not
+ * installed (`npm install --omit=optional`). We rely on the verified local structural types above instead.
+ */
+async function loadX402(): Promise<{ X402PaymentHandler: new (cfg: unknown) => PaymentGate; utils: X402Utils }> {
+  const serverSpec = "x402-solana/server";
+  const utilsSpec = "x402-solana/utils";
+  try {
+    const server = (await import(serverSpec)) as { X402PaymentHandler: new (cfg: unknown) => PaymentGate };
+    const utils = (await import(utilsSpec)) as X402Utils;
+    return { X402PaymentHandler: server.X402PaymentHandler, utils };
+  } catch (err) {
+    const e = new Error(INSTALL_HINT);
+    e.cause = err;
+    throw e;
+  }
 }
 
 function reqEnv(env: NodeJS.ProcessEnv, key: string): string {
@@ -79,11 +131,11 @@ export function x402ConfigFromEnv(env: NodeJS.ProcessEnv = process.env): X402Ser
   };
 }
 
-/** Build the route config (price in atomic units of USDC for the network). */
-export function buildRouteConfig(cfg: X402ServiceConfig, description: string): RouteConfig {
-  const asset = getDefaultTokenAsset(cfg.network); // USDC mint + decimals — not hardcoded
+/** Build the route config (price in atomic units of USDC for the network). `utils` from the optional pkg. */
+export function buildRouteConfig(utils: X402Utils, cfg: X402ServiceConfig, description: string): RouteConfig {
+  const asset = utils.getDefaultTokenAsset(cfg.network); // USDC mint + decimals — not hardcoded
   return {
-    amount: toAtomicUnits(cfg.priceUsdc, asset.decimals),
+    amount: utils.toAtomicUnits(cfg.priceUsdc, asset.decimals),
     asset,
     description,
     mimeType: "application/json",
@@ -115,10 +167,11 @@ export interface GateResult {
 
 /**
  * Run one gated call: require payment → verify → compute → settle. Pure of HTTP framework so it can be
- * unit-tested with a stub gate. Returns the status + JSON body the HTTP layer should send.
+ * unit-tested with a stub gate + stub utils. Returns the status + JSON body the HTTP layer should send.
  */
 export async function runGatedCall(
   gate: PaymentGate,
+  utils: X402Utils,
   cfg: X402ServiceConfig,
   path: string,
   resourceUrl: string,
@@ -128,7 +181,7 @@ export async function runGatedCall(
   const route = COMPUTE[path];
   if (!route) return { status: 404, body: { error: `unknown route ${path}`, routes: Object.keys(COMPUTE) } };
 
-  const requirements = await gate.createPaymentRequirements(buildRouteConfig(cfg, route.description), resourceUrl);
+  const requirements = await gate.createPaymentRequirements(buildRouteConfig(utils, cfg, route.description), resourceUrl);
   const paymentHeader = gate.extractPayment(headers);
   if (!paymentHeader) {
     const { status, body: challenge } = gate.create402Response(requirements, resourceUrl);
@@ -167,22 +220,34 @@ async function readJson(req: IncomingMessage): Promise<unknown> {
   return raw ? JSON.parse(raw) : {};
 }
 
-/** Create the HTTP server. `gate` defaults to a real X402PaymentHandler built from `cfg`. */
-export function createX402Server(cfg: X402ServiceConfig, gate?: PaymentGate) {
-  const handler: PaymentGate =
-    gate ??
-    (new X402PaymentHandler({
-      network: cfg.network,
-      treasuryAddress: cfg.treasuryAddress,
-      facilitatorUrl: cfg.facilitatorUrl,
-      apiKeyId: cfg.apiKeyId,
-      apiKeySecret: cfg.apiKeySecret,
-      rpcUrl: cfg.rpcUrl,
-    }) as unknown as PaymentGate);
+/**
+ * Create the HTTP server. Lazily loads the optional x402 stack on the first paid request, so importing or
+ * starting this module never requires the optional packages until a payment-gated route is actually hit.
+ * Pass `deps` to inject a stub gate + utils in tests.
+ */
+export function createX402Server(cfg: X402ServiceConfig, deps?: { gate: PaymentGate; utils: X402Utils }) {
+  let loaded: Promise<{ gate: PaymentGate; utils: X402Utils }> | undefined;
+  const getDeps = (): Promise<{ gate: PaymentGate; utils: X402Utils }> => {
+    if (deps) return Promise.resolve(deps);
+    if (!loaded) {
+      loaded = loadX402().then(({ X402PaymentHandler, utils }) => ({
+        gate: new X402PaymentHandler({
+          network: cfg.network,
+          treasuryAddress: cfg.treasuryAddress,
+          facilitatorUrl: cfg.facilitatorUrl,
+          apiKeyId: cfg.apiKeyId,
+          apiKeySecret: cfg.apiKeySecret,
+          rpcUrl: cfg.rpcUrl,
+        }),
+        utils,
+      }));
+    }
+    return loaded;
+  };
 
   return createServer(async (req: IncomingMessage, res: ServerResponse) => {
-    const send = (status: number, obj: unknown, extraHeaders: Record<string, string> = {}) => {
-      res.writeHead(status, { "content-type": "application/json", ...extraHeaders });
+    const send = (status: number, obj: unknown) => {
+      res.writeHead(status, { "content-type": "application/json" });
       res.end(JSON.stringify(obj, null, 2));
     };
     try {
@@ -193,11 +258,11 @@ export function createX402Server(cfg: X402ServiceConfig, gate?: PaymentGate) {
       if (req.method !== "POST") return send(405, { error: "use POST (or GET /healthz)" });
 
       const body = await readJson(req);
-      const resourceUrl = url.href;
-      const r = await runGatedCall(handler, cfg, url.pathname, resourceUrl, req.headers, body);
+      const { gate, utils } = await getDeps();
+      const r = await runGatedCall(gate, utils, cfg, url.pathname, url.href, req.headers, body);
       send(r.status, r.settlement ? { settlement: r.settlement, result: r.body } : r.body);
     } catch (err) {
-      send(400, { error: err instanceof Error ? err.message : String(err) });
+      send(err instanceof Error && err.message === INSTALL_HINT ? 501 : 400, { error: err instanceof Error ? err.message : String(err) });
     }
   });
 }
@@ -205,9 +270,18 @@ export function createX402Server(cfg: X402ServiceConfig, gate?: PaymentGate) {
 if (import.meta.url === `file://${process.argv[1]}`) {
   const cfg = x402ConfigFromEnv();
   const port = Number(process.env.PORT ?? 8402);
-  createX402Server(cfg).listen(port, () => {
-    console.log(`x402 pay-per-verify on :${port}  network=${cfg.network}  price=${cfg.priceUsdc} USDC`);
-    console.log(`  treasury=${cfg.treasuryAddress}  facilitator=${cfg.facilitatorUrl}`);
-    console.log(`  POST /verify-chain  POST /score  (GET /healthz is free)`);
-  });
+  // Fail fast with the install hint if the optional stack is missing, before binding the port.
+  loadX402().then(
+    () => {
+      createX402Server(cfg).listen(port, () => {
+        console.log(`x402 pay-per-verify on :${port}  network=${cfg.network}  price=${cfg.priceUsdc} USDC`);
+        console.log(`  treasury=${cfg.treasuryAddress}  facilitator=${cfg.facilitatorUrl}`);
+        console.log(`  POST /verify-chain  POST /score  (GET /healthz is free)`);
+      });
+    },
+    (err) => {
+      console.error(String(err instanceof Error ? err.message : err));
+      process.exit(1);
+    },
+  );
 }
