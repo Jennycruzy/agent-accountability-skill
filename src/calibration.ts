@@ -22,8 +22,14 @@ export const USD_MICRO = 1_000_000;
 export interface ScoredDecision {
   /** Probability the AGENT assigned to YES (side-normalized: for a "no" view, 1 - conviction). */
   pAgentYes: number;
-  /** Market-implied probability of YES at decision time (buyYesPriceUsd / 1e6). */
-  pMarketYes: number;
+  /**
+   * Market-implied probability of YES *at decision time* (buyYesPriceUsd / 1e6), or `null` when no
+   * decision-time price was captured. It must be the price the agent saw BEFORE the market resolved —
+   * a post-settlement price (0 or 1) is the outcome, not a benchmark, and must not be passed here.
+   * When any decision has `null`, the market-relative metrics (brierMarket, edgeOverMarket, Sharpe,
+   * meanReturn) are reported as `null` rather than computed against a missing/fabricated benchmark.
+   */
+  pMarketYes: number | null;
   /** Realized outcome: 1 if the event resolved YES, 0 if NO. */
   outcomeYes: 0 | 1;
 }
@@ -43,24 +49,30 @@ export interface CalibrationReport {
   n: number;
   /** Mean Brier score of the agent's probabilities. Range [0,1], lower is better. */
   brierAgent: number;
-  /** Mean Brier score of the market-implied probabilities over the same decisions. */
-  brierMarket: number;
+  /**
+   * True when every decision carried a decision-time market price, so the market-relative metrics
+   * below (brierMarket, edgeOverMarket, sharpe, meanReturn) are real numbers. False when any price was
+   * missing — those fields are then `null` rather than computed against a fabricated benchmark.
+   */
+  marketMetricsAvailable: boolean;
+  /** Mean Brier score of the market-implied probabilities over the same decisions; null if unavailable. */
+  brierMarket: number | null;
   /**
    * Edge over market = brierMarket - brierAgent. Positive ⇒ the agent's probabilities were more
-   * accurate than the market's. This is the "did it beat the benchmark" number.
+   * accurate than the market's. This is the "did it beat the benchmark" number; null if unavailable.
    */
-  edgeOverMarket: number;
+  edgeOverMarket: number | null;
   /** Brier skill score vs an uninformed 0.5 baseline: 1 - brierAgent/0.25. 1 = perfect, 0 = no skill. */
   brierSkillScore: number;
   /** Fraction of decisions whose more-likely side matched the outcome. */
   hitRate: number;
   /**
    * Per-bet Sharpe of betting the agent's side at the market price (unit stake), settling winners at $1.
-   * null when fewer than 2 decisions or zero return variance (undefined risk-adjustment).
+   * null when fewer than 2 decisions, zero return variance, or no decision-time prices were captured.
    */
   sharpe: number | null;
-  /** Mean per-bet return under the same betting model. */
-  meanReturn: number;
+  /** Mean per-bet return under the same betting model; null if no decision-time prices were captured. */
+  meanReturn: number | null;
   reliability: CalibrationBin[];
 }
 
@@ -79,7 +91,7 @@ function assertProb(p: number, label: string): void {
  * If the agent's side is the realized outcome, a $1-settling contract bought at price `p` returns
  * (1/p - 1); otherwise it returns -1 (stake lost). Uses market price as the entry — no trade is placed.
  */
-function betReturn(d: ScoredDecision): number {
+function betReturn(d: ScoredDecision & { pMarketYes: number }): number {
   const agentSaysYes = d.pAgentYes >= 0.5;
   const entryPrice = agentSaysYes ? d.pMarketYes : 1 - d.pMarketYes;
   // Degenerate market prices (0 or 1) carry no tradable edge; treat as zero return rather than infinite.
@@ -111,7 +123,7 @@ export function scoreCalibration(decisions: readonly ScoredDecision[]): Calibrat
   }
   for (const [i, d] of decisions.entries()) {
     assertProb(d.pAgentYes, `decision[${i}].pAgentYes`);
-    assertProb(d.pMarketYes, `decision[${i}].pMarketYes`);
+    if (d.pMarketYes !== null) assertProb(d.pMarketYes, `decision[${i}].pMarketYes`);
     if (d.outcomeYes !== 0 && d.outcomeYes !== 1) {
       throw new Error(`decision[${i}].outcomeYes must be 0 or 1, got ${String(d.outcomeYes)}`);
     }
@@ -119,23 +131,35 @@ export function scoreCalibration(decisions: readonly ScoredDecision[]): Calibrat
 
   const n = decisions.length;
   const brierAgent = decisions.reduce((s, d) => s + brier(d.pAgentYes, d.outcomeYes), 0) / n;
-  const brierMarket = decisions.reduce((s, d) => s + brier(d.pMarketYes, d.outcomeYes), 0) / n;
   const hits = decisions.filter((d) => (d.pAgentYes >= 0.5 ? d.outcomeYes === 1 : d.outcomeYes === 0)).length;
 
-  const returns = decisions.map(betReturn);
-  const meanReturn = returns.reduce((s, r) => s + r, 0) / n;
+  // Market-relative metrics require a decision-time price on EVERY decision. If any is missing we report
+  // them as null rather than compute against a partial or fabricated benchmark (a post-settlement price
+  // would make the market a perfect oracle — see ScoredDecision.pMarketYes).
+  const marketMetricsAvailable = decisions.every((d) => d.pMarketYes !== null);
+  let brierMarket: number | null = null;
+  let edgeOverMarket: number | null = null;
+  let meanReturn: number | null = null;
   let sharpe: number | null = null;
-  if (n >= 2) {
-    const variance = returns.reduce((s, r) => s + (r - meanReturn) ** 2, 0) / (n - 1);
-    const sd = Math.sqrt(variance);
-    sharpe = sd > 0 ? meanReturn / sd : null;
+  if (marketMetricsAvailable) {
+    const priced = decisions as readonly (ScoredDecision & { pMarketYes: number })[];
+    brierMarket = priced.reduce((s, d) => s + brier(d.pMarketYes, d.outcomeYes), 0) / n;
+    edgeOverMarket = brierMarket - brierAgent;
+    const returns = priced.map(betReturn);
+    meanReturn = returns.reduce((s, r) => s + r, 0) / n;
+    if (n >= 2) {
+      const variance = returns.reduce((s, r) => s + (r - (meanReturn as number)) ** 2, 0) / (n - 1);
+      const sd = Math.sqrt(variance);
+      sharpe = sd > 0 ? (meanReturn as number) / sd : null;
+    }
   }
 
   return {
     n,
     brierAgent,
+    marketMetricsAvailable,
     brierMarket,
-    edgeOverMarket: brierMarket - brierAgent,
+    edgeOverMarket,
     brierSkillScore: 1 - brierAgent / 0.25,
     hitRate: hits / n,
     sharpe,
@@ -148,10 +172,11 @@ export function scoreCalibration(decisions: readonly ScoredDecision[]): Calibrat
 export function toScoredDecision(args: {
   side: "yes" | "no";
   conviction: number;
-  marketYesPriceUsdMicro: number;
+  /** Decision-time market price in micro-USD, or null/undefined if none was captured. */
+  marketYesPriceUsdMicro?: number | null;
   result: "yes" | "no";
 }): ScoredDecision {
   const pAgentYes = args.side === "yes" ? args.conviction : 1 - args.conviction;
-  const pMarketYes = args.marketYesPriceUsdMicro / USD_MICRO;
+  const pMarketYes = args.marketYesPriceUsdMicro == null ? null : args.marketYesPriceUsdMicro / USD_MICRO;
   return { pAgentYes, pMarketYes, outcomeYes: args.result === "yes" ? 1 : 0 };
 }

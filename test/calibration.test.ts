@@ -50,6 +50,36 @@ describe("calibration scoring", () => {
     expect(s.outcomeYes).toBe(0);
   });
 
+  it("toScoredDecision yields a null market price when none is captured", () => {
+    expect(toScoredDecision({ side: "yes", conviction: 0.7, result: "yes" }).pMarketYes).toBeNull();
+    expect(toScoredDecision({ side: "yes", conviction: 0.7, marketYesPriceUsdMicro: null, result: "yes" }).pMarketYes).toBeNull();
+  });
+
+  it("reports market-relative metrics as null (never a fabricated benchmark) when any price is missing", () => {
+    const r = scoreCalibration([
+      { pAgentYes: 0.7, pMarketYes: null, outcomeYes: 1 },
+      { pAgentYes: 0.3, pMarketYes: 0.4, outcomeYes: 0 }, // even one missing → all market metrics null
+    ]);
+    expect(r.marketMetricsAvailable).toBe(false);
+    expect(r.brierMarket).toBeNull();
+    expect(r.edgeOverMarket).toBeNull();
+    expect(r.meanReturn).toBeNull();
+    expect(r.sharpe).toBeNull();
+    // Agent-vs-real-outcome metrics are still computed.
+    expect(r.brierAgent).toBeCloseTo((0.09 + 0.09) / 2, 10);
+    expect(r.hitRate).toBe(1);
+  });
+
+  it("still computes market metrics when every decision carries a price", () => {
+    const r = scoreCalibration([
+      { pAgentYes: 0.7, pMarketYes: 0.6, outcomeYes: 1 },
+      { pAgentYes: 0.3, pMarketYes: 0.4, outcomeYes: 0 },
+    ]);
+    expect(r.marketMetricsAvailable).toBe(true);
+    expect(r.brierMarket).not.toBeNull();
+    expect(r.edgeOverMarket).not.toBeNull();
+  });
+
   it("reliability bins report observed frequency per bucket", () => {
     const decisions: ScoredDecision[] = Array.from({ length: 10 }, (_, i) => ({
       pAgentYes: 0.75,

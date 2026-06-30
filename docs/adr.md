@@ -50,7 +50,18 @@ prev hash. `verify-chain` recomputes and detects any mutation. Anchor commits th
 
 ## Risks / open decisions
 
-### Risk-1 (BLOCKING for the centerpiece) — real calibration data under a US-IP + geo-block
+### Risk-1 — RESOLVED via Option A (real calibration data under a US-IP + geo-block)
+**Resolution (2026-06-30):** the operator ran the adapter from a permitted (GB) region; the raw
+`/events` payloads are committed under `examples/score-a-real-market/fixtures/raw/` and reduced offline
+(`npm run capture-market -- … --from …`) into `captured-resolutions.json` — **89 real resolved markets**,
+sha256-anchored to those raw bytes. Two honesty constraints surfaced and were enforced: (1) resolved-market
+prices are post-settlement (0/1), so they are **not** usable as a decision-time benchmark — market-relative
+metrics report n/a until OPEN-market snapshots are captured; (2) with no deployed agent, the illustrative
+ledger is **outcome-blind** (`sha256(marketId)`), so the score is honest, not cherry-picked.
+
+<details><summary>Original risk + options</summary>
+
+
 The Jupiter Predict REST API blocks US/SK IPs (Ledger 3.6) and exposes resolution only via REST
 (no on-chain path, Ledger 3.7). This environment is on a US IP. Therefore **I cannot fetch a real
 Jupiter Predict resolution dataset from here.** No-fabrication + no-mocks-as-real means the centerpiece
@@ -63,6 +74,8 @@ cannot claim a "real" score off invented data. Options:
   no real calibration number in the README.
 - **(C) Find a non-geo-blocked real outcomes source** for binary markets to benchmark against (requires
   Phase-0-style verification of that source before adoption).
+
+</details>
 
 ### Risk-2 — skill-bounty submission format unverifiable (Ledger 2.1)
 Repo has only a LICENSE. `SUBMISSION.md` will prepare PR text + a best-effort questionnaire, but the

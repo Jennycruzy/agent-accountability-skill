@@ -1,20 +1,28 @@
 /**
  * Jupiter Predict adapter — the ONLY module that talks to the geo-blocked REST API.
  *
- * Verified 2026-06-30 (see VERIFICATION_LEDGER.md §3):
+ * Verified 2026-06-30 by a LIVE call from a permitted (GB) IP — see VERIFICATION_LEDGER.md §3:
  *   base URL  : https://api.jup.ag/prediction/v1   (override with JUP_PREDICT_BASE_URL)
- *   auth      : x-api-key header                    (JUP_API_KEY)
- *   endpoints : GET /events, GET /markets/{id}
- *   price     : *Usd fields are micro-USD, 1_000_000 units = $1.00 → impliedProb = price / 1e6
+ *   auth      : x-api-key header, OPTIONAL for public reads (JUP_API_KEY); the GET below returned 200 without it
+ *   shape     : { data: [ event ], pagination }   — event.metadata.title, event.markets[]
+ *   market    : { marketId, status, result, resolveAt, marketResultPubkey, pricing: { buyYesPriceUsd, ... } }
+ *   price     : pricing.*Usd fields are micro-USD, 1_000_000 units = $1.00 → impliedProb = price / 1e6
  *   result    : market.result ∈ {null, "yes", "no"}, status ∈ {open, closed, cancelled}
- *   GEO BLOCK : United States and South Korea IPs are refused by this API.
+ *   GEO BLOCK : United States and South Korea IPs are refused by this API (we captured from GB).
+ *
+ * IMPORTANT — what a resolved market's price is NOT: once a market resolves, its `pricing.*Usd` fields
+ * collapse to the settlement value (0 or 1_000_000 = the outcome itself), not the decision-time odds.
+ * We therefore expose it as `settlementPriceBuyYesUsd` and NEVER feed it to scoring as a decision-time
+ * benchmark — doing so would make "the market" a perfect oracle and fabricate the agent's edge. Capturing
+ * real decision-time odds requires snapshotting markets while they are still OPEN (roadmap).
  *
  * Nothing here is hardcoded: base URL and key come from the environment with a documented default.
  * The scoring path (calibration.ts) never imports this — fetching and scoring are kept separate so the
- * centerpiece can run globally over a captured fixture with zero geo-restricted calls.
+ * centerpiece can run globally over a captured fixture with zero network calls.
  */
 
-import { writeFile } from "node:fs/promises";
+import { createHash } from "node:crypto";
+import { readFile, writeFile } from "node:fs/promises";
 
 export interface JupiterConfig {
   baseUrl: string;
@@ -47,14 +55,32 @@ async function getJson(cfg: JupiterConfig, path: string): Promise<unknown> {
   return res.json();
 }
 
-/** A resolved market reduced to exactly what calibration needs, plus traceability. */
+/** A resolved market reduced to exactly what calibration needs, plus on-chain traceability. */
 export interface CapturedMarket {
   marketId: string;
   eventId?: string;
   question?: string;
-  buyYesPriceUsd?: number;
+  /** ISO timestamp the market resolved at (real API field), for traceability. */
+  resolveAt?: string;
+  /** Solana account holding the on-chain result (real API field `marketResultPubkey`), for traceability. */
+  marketResultPubkey?: string;
+  /**
+   * SETTLEMENT price snapshot (buyYesPriceUsd in micro-USD) read AFTER resolution: 0 or 1_000_000 — i.e.
+   * the outcome, NOT the decision-time odds. Kept for traceability only; never use it as a benchmark.
+   */
+  settlementPriceBuyYesUsd?: number;
   status?: string;
   result: "yes" | "no";
+}
+
+/** sha256 of a raw source payload, so a committed fixture is tamper-evident over its inputs. */
+export interface RawSource {
+  /** Where the raw payload came from: a saved file name or an endpoint path. */
+  origin: string;
+  /** sha256 of the exact bytes that were reduced. */
+  sha256: string;
+  /** How many resolved markets this source contributed (before cross-source dedup). */
+  resolvedMarkets: number;
 }
 
 /** Provenance-stamped capture written to disk, so a committed fixture is auditable, never fabricated. */
@@ -65,78 +91,162 @@ export interface ResolutionFixture {
     endpoint: string;
     capturedAt: string;
     note: string;
+    /** sha256 of each raw payload reduced into `markets`, anchoring this fixture to real inputs. */
+    rawSources: RawSource[];
   };
   markets: CapturedMarket[];
-  /** The untouched API payloads, so nothing is lost or invented in the reduction above. */
-  raw: unknown;
 }
 
 function asRecord(v: unknown): Record<string, unknown> {
   return typeof v === "object" && v !== null ? (v as Record<string, unknown>) : {};
 }
 
+function str(v: unknown): string | undefined {
+  return typeof v === "string" ? v : undefined;
+}
+
 /**
- * Fetch resolved events and flatten their markets to the ones with a non-null result.
- * Endpoint/field names per the ledger; tolerant of the documented beta response-flattening by reading
- * markets either at event.markets or at the top level.
+ * Pure reduction of one API payload to its resolved markets. No network, no clock — so it runs offline
+ * over a saved capture as well as a live response. Tolerant of the live `{ data: [event] }` shape, the
+ * documented beta flattening (markets at the top level), and an older top-level `events` key.
  */
-export async function fetchResolvedMarkets(cfg: JupiterConfig, endpoint = "/events?status=closed"): Promise<{ markets: CapturedMarket[]; raw: unknown }> {
-  const payload = await getJson(cfg, endpoint);
+export function reduceResolvedMarkets(payload: unknown): CapturedMarket[] {
   const root = asRecord(payload);
-  const events = Array.isArray(root.events) ? root.events : Array.isArray(payload) ? (payload as unknown[]) : [];
+  const events = Array.isArray(root.data)
+    ? root.data
+    : Array.isArray(root.events)
+      ? root.events
+      : Array.isArray(payload)
+        ? (payload as unknown[])
+        : [];
 
   const markets: CapturedMarket[] = [];
   for (const ev of events) {
     const event = asRecord(ev);
-    const eventId = typeof event.eventId === "string" ? event.eventId : undefined;
-    const question = typeof event.title === "string" ? event.title : undefined;
+    const meta = asRecord(event.metadata);
+    const eventId = str(event.eventId) ?? str(meta.eventId);
+    const eventTitle = str(meta.title) ?? str(event.title);
     const mkts = Array.isArray(event.markets) ? event.markets : [];
     for (const m of mkts) {
       const market = asRecord(m);
       const result = market.result;
       if (result !== "yes" && result !== "no") continue; // skip unresolved/cancelled
-      const marketId = typeof market.marketId === "string" ? market.marketId : String(market.id ?? "");
+      const marketId = str(market.marketId) ?? String(market.id ?? "");
       if (!marketId) continue;
-      const priceRaw = market.buyYesPriceUsd;
+      const pricing = asRecord(market.pricing);
+      const priceRaw = pricing.buyYesPriceUsd ?? market.buyYesPriceUsd;
+      const marketTitle = str(market.title);
+      const question = eventTitle && marketTitle ? `${eventTitle.trim()} — ${marketTitle}` : (eventTitle ?? marketTitle);
       markets.push({
         marketId,
         eventId,
         question,
-        buyYesPriceUsd: typeof priceRaw === "number" ? priceRaw : priceRaw != null ? Number(priceRaw) : undefined,
-        status: typeof market.status === "string" ? market.status : undefined,
+        resolveAt: str(market.resolveAt),
+        marketResultPubkey: str(market.marketResultPubkey),
+        settlementPriceBuyYesUsd: typeof priceRaw === "number" ? priceRaw : priceRaw != null ? Number(priceRaw) : undefined,
+        status: str(market.status),
         result,
       });
     }
   }
-  return { markets, raw: payload };
+  return markets;
 }
 
+function dedupeByMarketId(lists: CapturedMarket[][]): CapturedMarket[] {
+  const byId = new Map<string, CapturedMarket>();
+  for (const list of lists) {
+    for (const m of list) {
+      // First write wins; identical marketIds across captures resolve to the same outcome.
+      if (!byId.has(m.marketId)) byId.set(m.marketId, m);
+    }
+  }
+  return [...byId.values()].sort((a, b) => a.marketId.localeCompare(b.marketId));
+}
+
+function sha256Hex(input: string): string {
+  return createHash("sha256").update(input, "utf8").digest("hex");
+}
+
+/** Live fetch of resolved markets (geo-restricted). */
+export async function fetchResolvedMarkets(cfg: JupiterConfig, endpoint = "/events?status=closed"): Promise<{ markets: CapturedMarket[]; rawText: string }> {
+  const payload = await getJson(cfg, endpoint);
+  const rawText = JSON.stringify(payload);
+  return { markets: reduceResolvedMarkets(payload), rawText };
+}
+
+/** Live capture → fixture (must run from a non-US/SK region). */
 export async function captureResolutionFixture(outPath: string, cfg = configFromEnv(), endpoint = "/events?status=closed"): Promise<ResolutionFixture> {
-  const { markets, raw } = await fetchResolvedMarkets(cfg, endpoint);
+  const { markets, rawText } = await fetchResolvedMarkets(cfg, endpoint);
   const fixture: ResolutionFixture = {
     provenance: {
       source: "jupiter-predict",
       baseUrl: cfg.baseUrl,
       endpoint,
       capturedAt: new Date().toISOString(),
-      note: "Captured from a permitted (non-US/SK) region. Outcomes are real Jupiter Predict resolutions.",
+      note: "Captured live from a permitted (non-US/SK) region. Outcomes are real Jupiter Predict resolutions.",
+      rawSources: [{ origin: `${cfg.baseUrl}${endpoint}`, sha256: sha256Hex(rawText), resolvedMarkets: markets.length }],
     },
     markets,
-    raw,
   };
   await writeFile(outPath, JSON.stringify(fixture, null, 2) + "\n", "utf8");
   return fixture;
 }
 
-// Run directly to perform the operator's one-shot capture:
-//   JUP_API_KEY=... npm run capture-market
-// (must be run from a non-US/SK region).
+/**
+ * Offline builder: reduce one or more SAVED raw API payloads (e.g. the operator's GB capture) into a
+ * real, sha256-anchored resolutions fixture — no network call, so it runs anywhere. This is how a
+ * capture taken in a permitted region becomes a committed, auditable fixture without re-fetching.
+ */
+export async function buildFixtureFromFiles(
+  rawFiles: string[],
+  outPath: string,
+  meta: { baseUrl?: string; endpoint?: string; note?: string } = {},
+): Promise<ResolutionFixture> {
+  const perFile: CapturedMarket[][] = [];
+  const rawSources: RawSource[] = [];
+  for (const file of rawFiles) {
+    const text = await readFile(file, "utf8");
+    const reduced = reduceResolvedMarkets(JSON.parse(text));
+    perFile.push(reduced);
+    rawSources.push({ origin: file, sha256: sha256Hex(text), resolvedMarkets: reduced.length });
+  }
+  const markets = dedupeByMarketId(perFile);
+  const fixture: ResolutionFixture = {
+    provenance: {
+      source: "jupiter-predict",
+      baseUrl: meta.baseUrl ?? configFromEnv().baseUrl,
+      endpoint: meta.endpoint ?? "/events",
+      capturedAt: new Date().toISOString(),
+      note:
+        meta.note ??
+        "Reduced from raw Jupiter Predict payloads captured live by the operator from a permitted (GB) " +
+          "region. Outcomes are real resolutions; rawSources sha256 anchors this fixture to those bytes.",
+      rawSources,
+    },
+    markets,
+  };
+  await writeFile(outPath, JSON.stringify(fixture, null, 2) + "\n", "utf8");
+  return fixture;
+}
+
+// CLI:
+//   live   : JUP_API_KEY=... npm run capture-market               (from a non-US/SK region)
+//   offline: npm run capture-market -- <out> --from <raw...>       (reduce saved GB captures)
 if (import.meta.url === `file://${process.argv[1]}`) {
-  const outPath = process.argv[2] ?? "examples/score-a-real-market/fixtures/captured-resolutions.json";
-  captureResolutionFixture(outPath)
+  const args = process.argv.slice(2);
+  const fromIdx = args.indexOf("--from");
+  const positional = (fromIdx === -1 ? args : args.slice(0, fromIdx)).filter((a) => !a.startsWith("--"));
+  const outPath = positional[0] ?? "examples/score-a-real-market/fixtures/captured-resolutions.json";
+
+  const run = fromIdx === -1
+    ? captureResolutionFixture(outPath)
+    : buildFixtureFromFiles(args.slice(fromIdx + 1), outPath);
+
+  run
     .then((f) => {
       console.log(`Captured ${f.markets.length} resolved markets → ${outPath}`);
       console.log(`Provenance: ${f.provenance.capturedAt} via ${f.provenance.baseUrl}${f.provenance.endpoint}`);
+      for (const s of f.provenance.rawSources) console.log(`  raw ${s.origin}  sha256=${s.sha256.slice(0, 16)}…  resolved=${s.resolvedMarkets}`);
     })
     .catch((err) => {
       console.error(String(err instanceof Error ? err.message : err));

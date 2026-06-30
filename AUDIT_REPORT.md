@@ -29,7 +29,7 @@ Evidence is reproducible from a clean clone.
 | Q5 | Read-only scoring runs with no trade + no geo-blocked call | **PASS** | `npm run score` makes zero network calls (pure engine + committed fixture) |
 | Q6 | Install works from a clean clone | **PASS** | `HOME=<tmp> ./install.sh -y` → both skills + CLAUDE.md installed; submodule excluded from copy |
 | Q7 | Versions pinned + dated | **PASS** | Default Stack table (June 2026) + ledger |
-| Q8 | No mock presented as real | **PASS** | sample fixture labeled `SYNTHETIC-SAMPLE`; score banner states real vs sample; README repeats it |
+| Q8 | No mock presented as real | **PASS** | centerpiece now scores **89 real** Jupiter Predict resolutions (Option A: GB-region capture reduced + sha256-anchored to raw in `fixtures/raw/`); agent ledger is **outcome-blind** (convictions from `sha256(marketId)`, never the result) so the score is not rigged; market-relative metrics report **n/a** rather than reuse post-settlement prices as a decision-time benchmark; the `SYNTHETIC-SAMPLE` fixture remains only as a labeled offline fallback |
 | Q9 | Tests exist and pass | **PASS** | `npm test` → 18/18; `tsc --noEmit` → 0 errors |
 
 ## Fit

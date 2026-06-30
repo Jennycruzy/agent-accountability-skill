@@ -52,20 +52,33 @@ settling winners at $1: return `= 1/price - 1` if right, `-1` if wrong. This pla
 uses the observed market price as a hypothetical entry to express performance in risk-adjusted terms.
 Degenerate prices (0 or 1) carry no tradable edge and contribute zero return.
 
-## Example output (synthetic sample — illustrative)
+## Example output (REAL outcomes, illustrative outcome-blind agent)
 
 ```
-Brier (agent)        0.1726   (lower is better; 0 = perfect)
-Brier (market)       0.1905
-Edge over market     +0.0179   (>0 ⇒ agent beat the market-implied probability)
-Brier skill score    0.3097
-Hit rate             83.3%
-Track record (Sharpe 0.578)   mean per-bet return 0.3980
+OUTCOMES: REAL Jupiter Predict resolutions
+agent decisions: ILLUSTRATIVE & OUTCOME-BLIND (convictions from sha256(marketId), never the result)
+
+REAL — agent probabilities vs real outcomes
+  Brier (agent)        0.2571
+  Brier skill score    -0.0283
+  Hit rate             60.7%
+
+Market-relative (needs decision-time price)
+  Edge over market     n/a
+  Brier (market)       n/a
+  Track record (Sharpe n/a)
 ```
 
-> The numbers above come from a **labeled synthetic sample** so the example runs offline. Replace the
-> sample fixture with a real capture (see [jupiter-predict-adapter.md](jupiter-predict-adapter.md)) to
-> score against real Jupiter Predict resolutions. Never present sample numbers as a real track record.
+> **Real vs illustrative.** Outcomes are **real** — 89 resolved Jupiter Predict markets reduced from a
+> live GB-region capture (see [jupiter-predict-adapter.md](jupiter-predict-adapter.md)). The agent ledger
+> is **outcome-blind**: convictions derive from `sha256(marketId)`, never the result, so a skill score
+> near 0 is the expected honest outcome and nothing is cherry-picked.
+>
+> **Why market metrics are n/a.** `edgeOverMarket`, `brierMarket`, and `sharpe` need the *decision-time*
+> market price. A resolved market's price has collapsed to its settlement value (0 or 1 = the outcome),
+> so feeding it in would make the market a perfect oracle and fabricate the agent's edge. When **any**
+> decision lacks a decision-time price, `scoreCalibration` sets `marketMetricsAvailable=false` and reports
+> those fields as `null`. Capture OPEN-market snapshots before resolution to populate them.
 
 ## Guardrails
 - Probabilities are validated to `[0,1]`; `outcomeYes` to `{0,1}`. Bad input throws, never silently scores.

@@ -141,17 +141,27 @@ $ npm run verify-chain
 
 ```bash
 $ npm run score
-Brier (agent)        0.1726   (lower is better; 0 = perfect)
-Brier (market)       0.1905
-Edge over market     +0.0179   (>0 ⇒ agent beat the market-implied probability)
-Hit rate             83.3%
-Track record (Sharpe 0.578)   mean per-bet return 0.3980
+OUTCOMES: REAL Jupiter Predict resolutions
+agent decisions: ILLUSTRATIVE & OUTCOME-BLIND (convictions from sha256(marketId), never the result)
+
+REAL — agent probabilities vs real outcomes
+  Brier (agent)        0.2571   (lower is better; 0 = perfect)
+  Brier skill score    -0.0283  (vs 0.5 baseline; 1 = perfect, 0 = no skill)
+  Hit rate             60.7%
+
+Market-relative (needs decision-time price)
+  Edge over market     n/a   (resolved-market endpoint exposes only post-settlement prices)
 ```
 
-> The score above runs on a **clearly-labeled synthetic sample** so it works offline for everyone. To
-> score against **real** Jupiter Predict resolutions, run `npm run capture-market` once from a permitted
-> (non-US/SK) region — it writes a provenance-stamped fixture that the example uses automatically. Sample
-> data is never presented as a real track record.
+> **What is real vs illustrative.** The outcomes are **real**: 89 resolved Jupiter Predict markets,
+> reduced from a live capture taken in a permitted (GB) region and sha256-anchored to the raw payloads
+> (`fixtures/raw/`). The agent ledger is **illustrative and deliberately outcome-blind** — there is no
+> deployed agent, so convictions are derived from `sha256(marketId)` and *never* from the result; a
+> skill score near 0 is therefore the expected, honest outcome (it proves the scorer is grounded in real
+> data, not rigged). **Edge over market / Sharpe are n/a** because a resolved market's price collapses to
+> its settlement value (0/1) — using it would make "the market" a perfect oracle and fabricate the edge.
+> Capture OPEN-market price snapshots to populate those. Re-derive everything with
+> `npm run capture-market -- <out> --from <raw…>` then `build-illustrative-decisions.ts`.
 
 ### On-chain anchor (real signature)
 
