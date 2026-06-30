@@ -21,6 +21,7 @@ and whether it's actually any good?"
 | Hashing | SHA-256 over canonical JSON | Node `crypto`; deterministic serialization |
 | Calibration data | Jupiter Predict REST `api.jup.ag/prediction/v1` | `x-api-key`; **US/SK IP-blocked** |
 | MCP | `@modelcontextprotocol/sdk` 1.29.0 | read-only verify/score tools |
+| x402 | `x402-solana` 2.0.4 | pay-per-verify; treasury/facilitator/price from env |
 | Testing | Vitest | pure spine + tamper test |
 
 ## Non-Negotiables
@@ -28,7 +29,7 @@ and whether it's actually any good?"
 2. **No fabrication** — no invented endpoints, fields, signatures, or benchmark numbers.
 3. **No mocks as real** — sample fixtures are labeled; any on-chain claim cites a real signature.
 4. **Fetching ≠ scoring** — geo-blocked Jupiter calls are isolated; the scoring path runs globally.
-5. **Spine before optionals** — schema → canonical JSON → hash chain → verify → anchor → scoring; then MCP/reversal. x402/SAID are roadmap.
+5. **Spine before optionals** — schema → canonical JSON → hash chain → verify → anchor → scoring; then MCP/reversal. x402 pay-per-verify is shipped (verified `x402-solana@2.0.4`); the reputation **attestation** artifact is shipped; the on-chain **push** of that attestation to SAID/Agent Registry stays roadmap (writable interface unverified).
 6. **Two-Strike Rule** — same failure twice → STOP, log the error + attempts, ask.
 
 ## Skill Progressive Disclosure

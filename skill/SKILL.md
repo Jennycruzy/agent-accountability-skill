@@ -68,7 +68,8 @@ See the dated table in the project README. In brief (verified 2026-06-30):
 
 ### 3. Build the spine before any optional integration
 Verdict schema → canonical JSON → hash chain → `verify-chain` → on-chain anchor → calibration scoring.
-Only then consider MCP / reversal. x402 and SAID are roadmap (see [integrations.md](integrations.md)).
+Only then consider the optionals: MCP, reversal, x402 pay-per-verify, and the reputation attestation are
+shipped; the on-chain push of that attestation to a registry is roadmap (see [integrations.md](integrations.md)).
 
 ### 4. Apply the non-negotiables
 - **No hardcoding**: program ids, RPC urls, API keys, amounts, mints are env/config with documented defaults.
@@ -88,7 +89,7 @@ Exact files changed; package deps; build/test commands; for any on-chain example
 - [calibration-scoring.md](calibration-scoring.md) — Brier, edge-over-market, Sharpe, reliability bins
 - [jupiter-predict-adapter.md](jupiter-predict-adapter.md) — REST endpoints, price→probability, geo-block handling, capture
 - [onchain-anchor.md](onchain-anchor.md) — Memo demo + PDA/compressed production paths
-- [integrations.md](integrations.md) — MCP (go), reversal (go); x402 / SAID (roadmap)
+- [integrations.md](integrations.md) — MCP, reversal, x402 pay-per-verify, reputation attestation (go); on-chain registry push (roadmap)
 - [security.md](security.md) — threat model and guarantees
 - [resources.md](resources.md) — verified links
 
@@ -111,8 +112,9 @@ Exact files changed; package deps; build/test commands; for any on-chain example
 | Anchor on-chain / Memo | onchain-anchor.md |
 | PDA / compressed-state anchor | onchain-anchor.md |
 | Expose to an assistant / MCP | integrations.md |
-| Pay-per-verify / x402 | integrations.md (roadmap) |
-| SAID / agent reputation registry | integrations.md (roadmap) |
+| Pay-per-verify / x402 | integrations.md (shipped) |
+| Reputation attestation (registry evidence) | integrations.md (shipped) |
+| SAID / agent registry on-chain push | integrations.md (roadmap) |
 | Threat model / guarantees | security.md |
 | **Anchor / Pinocchio program** | solana-dev-skill |
 | **Program testing (LiteSVM/Mollusk)** | solana-dev-skill |

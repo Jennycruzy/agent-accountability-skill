@@ -11,13 +11,18 @@
     "test": "vitest run",
     "verify-chain": "tsx examples/verify-and-tamper/run.ts",
     "score": "tsx examples/score-a-real-market/run.ts",
+    "attest": "tsx examples/attest-reputation/run.ts",
     "anchor": "tsx examples/anchor-root-memo.ts",
-    "capture-market": "tsx src/jupiter.ts"
+    "capture-market": "tsx src/jupiter.ts",
+    "x402-serve": "tsx src/x402-server.ts"
   },
   "dependencies": {
     "@modelcontextprotocol/sdk": "^1.29.0",
     "@solana-program/memo": "0.11.2",
     "@solana/kit": "6.10.0",
+    "@solana/spl-token": "^0.4.14",
+    "@solana/web3.js": "^1.98.4",
+    "x402-solana": "^2.0.4",
     "zod": "^4.4.3"
   },
   "devDependencies": {

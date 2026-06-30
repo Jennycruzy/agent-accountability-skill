@@ -44,9 +44,11 @@ Deterministic serialization (sorted keys, no floats-as-text ambiguity) → SHA-2
 prev hash. `verify-chain` recomputes and detects any mutation. Anchor commits the chain head.
 
 ## Integration GO/ROADMAP (Ledger §6)
-- **GO:** MCP read-path tool (`@modelcontextprotocol/sdk@1.29.0`); reversal/superseding verdict (internal).
-- **ROADMAP (documented, not built):** x402 pay-per-verify (no verified Solana pkg); SAID binding
-  (interface unverified); ZK/TEE (explicitly out of scope).
+- **GO:** MCP read-path tool (`@modelcontextprotocol/sdk@1.29.0`); reversal/superseding verdict (internal);
+  x402 pay-per-verify (verified `x402-solana@2.0.4`, 2026-06-30); reputation attestation artifact
+  (registry-ready evidence, self-hashed).
+- **ROADMAP (documented, not built):** on-chain push of the attestation to SAID / Agent Registry (writable
+  program/IDL unverified); ZK/TEE (explicitly out of scope).
 
 ## Risks / open decisions
 

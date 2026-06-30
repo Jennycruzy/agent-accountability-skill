@@ -29,4 +29,4 @@ Verified links and pinned versions (checked 2026-06-30; see `VERIFICATION_LEDGER
 ## Adjacent (not the same thing — see integrations.md)
 - SAID Protocol — https://www.saidprotocol.com (agent identity + reputation)
 - Solana Agent Registry — https://solana.com/agent-registry (identity/reputation trust layer)
-- x402 — https://www.npmjs.com/package/x402 (pay-per-call; Solana facilitator unverified → roadmap)
+- x402-solana — https://www.npmjs.com/package/x402-solana (Solana x402 facilitator, v2.0.4; shipped in src/x402-server.ts)

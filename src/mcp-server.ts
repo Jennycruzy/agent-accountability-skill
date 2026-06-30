@@ -34,18 +34,22 @@ export function buildServer(): McpServer {
   server.registerTool(
     "score_calibration",
     {
-      description: "Score recorded decisions against real outcomes: Brier, edge over the market-implied probability, hit rate, and a per-bet Sharpe track record. No trade is placed.",
+      description: "Score recorded decisions against real outcomes: Brier, hit rate, reliability, and — only when a decision-time market price is supplied — edge over the market-implied probability and a per-bet Sharpe track record. Omit marketYesPriceUsdMicro when you don't have the pre-resolution price; market-relative metrics then return null rather than a fabricated benchmark. No trade is placed.",
       inputSchema: {
         decisions: z
           .array(
             z.object({
               side: z.enum(["yes", "no"]),
               conviction: z.number().min(0).max(1),
-              marketYesPriceUsdMicro: z.number().nonnegative(),
+              marketYesPriceUsdMicro: z
+                .number()
+                .nonnegative()
+                .nullish()
+                .describe("Decision-time market YES price (micro-USD). Omit/null if no pre-resolution price was captured."),
               result: z.enum(["yes", "no"]),
             }),
           )
-          .describe("Resolved decisions: the agent's side+conviction, the market YES price it saw (micro-USD), and the real result."),
+          .describe("Resolved decisions: the agent's side+conviction, optionally the market YES price it saw (micro-USD), and the real result."),
       },
     },
     async ({ decisions }) => {

@@ -33,7 +33,7 @@ It **extends** the core `solana-dev-skill` and delegates program/test/security f
 | [calibration-scoring.md](skill/calibration-scoring.md) | Brier, edge-over-market, Sharpe, reliability bins |
 | [jupiter-predict-adapter.md](skill/jupiter-predict-adapter.md) | REST endpoints, price→probability, geo-block, capture |
 | [onchain-anchor.md](skill/onchain-anchor.md) | SPL Memo demo + PDA/compressed production paths |
-| [integrations.md](skill/integrations.md) | MCP read tool, reversal (shipped); x402, SAID (roadmap) |
+| [integrations.md](skill/integrations.md) | MCP read tool, reversal, x402 pay-per-verify, reputation attestation (shipped); on-chain registry push (roadmap) |
 | [security.md](skill/security.md) | Threat model — what is and isn't proven |
 | [resources.md](skill/resources.md) | Verified links and pinned versions |
 
@@ -51,6 +51,8 @@ Pinocchio programs, frontend, testing (LiteSVM/Mollusk), and program security.
 | `src/jupiter.ts` | Jupiter Predict adapter + provenance-stamped capture |
 | `src/anchor.ts` | On-chain anchor via `@solana/kit` + SPL Memo |
 | `src/mcp-server.ts` | Read-only MCP server (`verify_chain`, `score_calibration`) |
+| `src/x402-server.ts` | x402 pay-per-verify HTTP server (`x402-solana@2.0.4`; env-configured) |
+| `src/attestation.ts` | Self-hashed reputation attestation (registry-ready evidence) |
 
 ## Installation
 
@@ -92,8 +94,10 @@ Installs both `solana-dev` (core) and `agent-accountability` to `~/.claude/skill
 npm install          # Node >= 20.18.0
 npm test             # 18 tests: canonical JSON, hash chain + tamper detection, calibration
 npm run verify-chain # builds a chain, verifies it, tampers, shows detection
-npm run score        # calibration report (offline; uses the labeled sample fixture)
+npm run score        # calibration report over REAL captured Jupiter Predict outcomes
+npm run attest       # ledger -> verify -> score (real outcomes) -> self-hashed reputation attestation
 npm run anchor       # anchors the chain head on devnet -> real signature (needs a funded key)
+npm run x402-serve   # pay-per-verify HTTP server (needs X402_TREASURY_ADDRESS + X402_FACILITATOR_URL)
 ```
 
 ## Default Stack (June 2026)
@@ -203,7 +207,8 @@ Anchored on-chain.
 ├── rules/                          # path-scoped TypeScript rules
 ├── src/                            # runnable reference implementation
 ├── examples/
-│   ├── score-a-real-market/        # centerpiece: read-only calibration
+│   ├── score-a-real-market/        # centerpiece: read-only calibration over real outcomes
+│   ├── attest-reputation/          # ledger -> score -> registry-ready attestation
 │   ├── anchor-root-memo.ts         # real devnet signature
 │   └── verify-and-tamper/          # chain-break detection
 ├── test/                           # vitest
