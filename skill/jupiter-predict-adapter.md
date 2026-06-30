@@ -4,7 +4,7 @@ Jupiter Predict supplies both halves of the calibration ground truth: the **mark
 (the benchmark) and the **resolved outcome** (the truth). This is the only module that talks to the
 geo-blocked REST API.
 
-Reference: [`src/jupiter.ts`](../src/jupiter.ts). Verified 2026-06-30 — see `VERIFICATION_LEDGER.md §3`.
+Reference: [`src/jupiter.ts`](../src/jupiter.ts). Verified 2026-06-30.
 
 ## API facts (verified)
 

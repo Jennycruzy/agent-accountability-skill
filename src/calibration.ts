@@ -15,7 +15,7 @@
  * a separate concern (jupiter.ts); scoring only consumes them.
  */
 
-/** Jupiter Predict price unit: 1,000,000 micro-USD = $1.00 (verified — see VERIFICATION_LEDGER.md §3.3). */
+/** Jupiter Predict price unit: 1,000,000 micro-USD = $1.00 (verified 2026-06-30). */
 export const USD_MICRO = 1_000_000;
 
 /** One decision paired with the realized outcome and the market's view at decision time. */

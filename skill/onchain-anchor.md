@@ -50,7 +50,7 @@ entire history. Anchor on a cadence (e.g. every N decisions or every M minutes);
 The Memo path writes to the ledger but stores no queryable state. For production, prefer:
 
 1. **Minimal PDA** — a tiny program with one account per agent holding `{ head, count, updatedAt }`.
-   Queryable, ~constant rent, supports access control. Build it with [solana-dev-skill](solana-dev-skill/SKILL.md)
+   Queryable, ~constant rent, supports access control. Build it with the installed `solana-dev` core skill
    (Anchor or Pinocchio) — do not reinvent program scaffolding here.
 2. **Compressed state** — for high-frequency anchoring, commit roots to compressed state to cut cost.
    Verify the current SDK at adoption time before depending on it.

@@ -1,7 +1,7 @@
 #!/bin/bash
 
 # Agent Accountability Skill - Custom Installer
-# Usage: ./install-custom.sh [--project | --path <path>]
+# Usage: ./install-custom.sh [--project | --claude | --path <path>]
 
 set -e
 
@@ -13,8 +13,11 @@ SKILL_NAME="agent-accountability"
 CORE_SKILL_NAME="solana-dev"
 SOURCE_DIR="$SCRIPT_DIR/skill"
 
-PERSONAL_SKILLS_DIR="$HOME/.claude/skills"
-PROJECT_SKILLS_DIR=".claude/skills"
+CODEX_HOME_DIR="${CODEX_HOME:-$HOME/.codex}"
+CODEX_SKILLS_DIR="$CODEX_HOME_DIR/skills"
+CLAUDE_SKILLS_DIR="$HOME/.claude/skills"
+CODEX_PROJECT_SKILLS_DIR=".codex/skills"
+CLAUDE_PROJECT_SKILLS_DIR=".claude/skills"
 
 INSTALL_BASE=""
 SKILL_INSTALL_PATH=""
@@ -25,7 +28,7 @@ CORE_SKILL_LOCATION=""
 print_banner() {
     echo ""
     echo -e "${MAGENTA}╔═══════════════════════════════════════════════════════════════╗${NC}"
-    echo -e "${MAGENTA}║${NC}   ${WHITE}Agent Accountability Skill for Claude Code${NC}                  ${MAGENTA}║${NC}"
+    echo -e "${MAGENTA}║${NC}   ${WHITE}Agent Accountability Skill for Codex / Claude Code${NC}          ${MAGENTA}║${NC}"
     echo -e "${MAGENTA}║${NC}   ${YELLOW}Superteam Brasil${NC}                                            ${MAGENTA}║${NC}"
     echo -e "${MAGENTA}╚═══════════════════════════════════════════════════════════════╝${NC}"
     echo ""
@@ -37,7 +40,10 @@ print_help() {
     echo "Usage: ./install-custom.sh [OPTIONS]"
     echo ""
     echo "Options:"
-    echo "  --project        Install to current project (.claude/skills/)"
+    echo "  --codex          Install to \${CODEX_HOME:-~/.codex}/skills/ (default)"
+    echo "  --claude         Install to ~/.claude/skills/"
+    echo "  --project        Install to current project (.codex/skills/)"
+    echo "  --claude-project Install to current project (.claude/skills/)"
     echo "  --path PATH      Install to custom path"
     echo "  -h, --help       Show this help message"
     echo ""
@@ -49,8 +55,10 @@ print_help() {
 
 find_core_skill() {
     local locations=(
-        "$PERSONAL_SKILLS_DIR/$CORE_SKILL_NAME"
-        "$PROJECT_SKILLS_DIR/$CORE_SKILL_NAME"
+        "$CODEX_SKILLS_DIR/$CORE_SKILL_NAME"
+        "$CLAUDE_SKILLS_DIR/$CORE_SKILL_NAME"
+        "$CODEX_PROJECT_SKILLS_DIR/$CORE_SKILL_NAME"
+        "$CLAUDE_PROJECT_SKILLS_DIR/$CORE_SKILL_NAME"
         "$HOME/.claude/$CORE_SKILL_NAME"
     )
     for loc in "${locations[@]}"; do
@@ -63,14 +71,16 @@ find_core_skill() {
 
 prompt_install_location() {
     echo -e "${CYAN}Select Installation Location${NC}"
-    echo -e "  ${WHITE}[1]${NC} ${GREEN}Personal skills${NC} (~/.claude/skills/) — available to all projects"
-    echo -e "  ${WHITE}[2]${NC} ${GREEN}Current project${NC} (./.claude/skills/) — only this project"
-    echo -e "  ${WHITE}[3]${NC} ${RED}Cancel${NC}"
-    read -p "Select option [1-3]: " choice
+    echo -e "  ${WHITE}[1]${NC} ${GREEN}Codex personal${NC} (\${CODEX_HOME:-~/.codex}/skills/) — available to Codex"
+    echo -e "  ${WHITE}[2]${NC} ${GREEN}Claude personal${NC} (~/.claude/skills/) — available to Claude Code"
+    echo -e "  ${WHITE}[3]${NC} ${GREEN}Codex project${NC} (./.codex/skills/) — only this project"
+    echo -e "  ${WHITE}[4]${NC} ${RED}Cancel${NC}"
+    read -p "Select option [1-4]: " choice
     case $choice in
-        1) INSTALL_BASE="$PERSONAL_SKILLS_DIR" ;;
-        2) INSTALL_BASE="$PROJECT_SKILLS_DIR" ;;
-        3) echo -e "${YELLOW}Installation cancelled${NC}"; exit 0 ;;
+        1) INSTALL_BASE="$CODEX_SKILLS_DIR" ;;
+        2) INSTALL_BASE="$CLAUDE_SKILLS_DIR" ;;
+        3) INSTALL_BASE="$CODEX_PROJECT_SKILLS_DIR" ;;
+        4) echo -e "${YELLOW}Installation cancelled${NC}"; exit 0 ;;
         *) echo -e "${RED}Invalid option. Cancelled${NC}"; exit 1 ;;
     esac
     SKILL_INSTALL_PATH="$INSTALL_BASE/$SKILL_NAME"
@@ -139,7 +149,10 @@ install_claude_md() {
 
 while [[ $# -gt 0 ]]; do
     case $1 in
-        --project) INSTALL_BASE="$PROJECT_SKILLS_DIR"; shift ;;
+        --codex) INSTALL_BASE="$CODEX_SKILLS_DIR"; shift ;;
+        --claude) INSTALL_BASE="$CLAUDE_SKILLS_DIR"; shift ;;
+        --project) INSTALL_BASE="$CODEX_PROJECT_SKILLS_DIR"; shift ;;
+        --claude-project) INSTALL_BASE="$CLAUDE_PROJECT_SKILLS_DIR"; shift ;;
         --path) INSTALL_BASE="$2"; shift 2 ;;
         -h|--help) print_help; exit 0 ;;
         *) echo "Unknown option: $1"; echo "Use --help for usage information"; exit 1 ;;
@@ -173,7 +186,7 @@ echo -e "${GREEN}Installation Complete!${NC}"
 [ -d "$SKILL_INSTALL_PATH" ] && echo -e "${WHITE}Skill:${NC} $SKILL_INSTALL_PATH"
 [ "$CORE_SKILL_FOUND" = "true" ] && echo -e "${WHITE}Core:${NC}  $CORE_SKILL_LOCATION"
 echo ""
-echo -e "${CYAN}Try asking Claude:${NC}"
+echo -e "${CYAN}Try asking Codex or Claude:${NC}"
 echo -e "  ${BLUE}•${NC} \"Give my agent a tamper-evident decision ledger and score its calibration\""
 echo ""
 echo -e "${YELLOW}Powered by Superteam Brasil${NC}"

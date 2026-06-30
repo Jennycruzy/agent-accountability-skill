@@ -1,12 +1,11 @@
 ---
 name: agent-accountability
 description: Give an autonomous Solana agent a tamper-evident decision ledger with a Solana anchor path and a provable, outcome-grounded calibration score. Use when a builder says "give my trading/agent a verifiable decision log," "prove what my agent decided and why," "score my agent's calibration / track record," "anchor my agent's decisions on-chain," or "benchmark my agent against the market and real outcomes." Extends solana-dev-skill; delegates program/test/security fundamentals to it.
-user-invocable: true
 ---
 
 # Agent Accountability Skill
 
-> **Extends**: [solana-dev-skill](solana-dev-skill/SKILL.md) — Core Solana development (programs, frontend, testing, security)
+> **Extends**: `solana-dev` — Core Solana development (programs, frontend, testing, security). After install, read sibling skill `../solana-dev/SKILL.md`; in this source checkout, the vendored submodule is `solana-dev-skill/SKILL.md`.
 
 Answers the one question other skills don't: **"Can I prove what my agent decided, why, and whether it's actually any good?"**
 
@@ -32,13 +31,13 @@ Use this skill when the user asks for:
 - Expose the read path as an MCP tool so a human can ask an assistant "is my agent trustworthy?" live
 
 ### Program / frontend / testing / security fundamentals (Delegate to Core Skill)
-- Anchor / Pinocchio programs → [solana-dev-skill/SKILL.md](solana-dev-skill/SKILL.md)
+- Anchor / Pinocchio programs → installed `solana-dev` core skill
 - Client/test/security fundamentals → core skill
 
 ## Default Stack Decisions (Opinionated)
 
 See the dated table in the project README. In brief (verified 2026-06-30):
-- **Client SDK**: `@solana/kit` 6.10.0 (Node ≥ 20.18.0) — aligns with the kit + core skill
+- **Client SDK**: `@solana/kit` 6.10.0 (Node ≥ 20.18.0) — latest compatible with `@solana-program/memo` 0.11.2
 - **Anchor (demo)**: `@solana-program/memo` 0.11.2 — program id from `MEMO_PROGRAM_ADDRESS`, never hardcoded
 - **Calibration data**: Jupiter Predict REST `https://api.jup.ag/prediction/v1` (US/SK IP-blocked — fetch is isolated from scoring)
 - **MCP**: `@modelcontextprotocol/sdk` 1.29.0
@@ -94,7 +93,7 @@ Exact files changed; package deps; build/test commands; for any on-chain example
 - [resources.md](resources.md) — verified links
 
 ### Core (from solana-dev-skill)
-- [solana-dev-skill/SKILL.md](solana-dev-skill/SKILL.md) — programs, frontend, testing, security
+- `../solana-dev/SKILL.md` after install, or `solana-dev-skill/SKILL.md` in this source checkout — programs, frontend, testing, security
 
 ---
 

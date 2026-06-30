@@ -1,7 +1,7 @@
 /**
  * Jupiter Predict adapter — the ONLY module that talks to the geo-blocked REST API.
  *
- * Verified 2026-06-30 by a LIVE call from a permitted (GB) IP — see VERIFICATION_LEDGER.md §3:
+ * Verified 2026-06-30 by a LIVE call from a permitted (GB) IP:
  *   base URL  : https://api.jup.ag/prediction/v1   (override with JUP_PREDICT_BASE_URL)
  *   auth      : x-api-key header, OPTIONAL for public reads (JUP_API_KEY); the GET below returned 200 without it
  *   shape     : { data: [ event ], pagination }   — event.metadata.title, event.markets[]
@@ -40,7 +40,7 @@ export class GeoBlockedError extends Error {
   constructor(status: number) {
     super(
       `Jupiter Predict API refused the request (HTTP ${status}). The API blocks United States and ` +
-        `South Korea IPs. Run this capture from a permitted region (see VERIFICATION_LEDGER.md §3.6).`,
+        `South Korea IPs. Run this capture from a permitted region.`,
     );
     this.name = "GeoBlockedError";
   }

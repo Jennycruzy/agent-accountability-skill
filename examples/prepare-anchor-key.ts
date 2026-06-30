@@ -5,26 +5,24 @@
  *   SOLANA_KEYPAIR=.keys/agent-accountability-devnet-keypair.json npm run anchor
  */
 
-import { mkdir, readFile, writeFile } from "node:fs/promises";
+import { readFile } from "node:fs/promises";
 import { existsSync } from "node:fs";
-import { dirname } from "node:path";
-import { Keypair } from "@solana/web3.js";
+import { createKeyPairSignerFromBytes, generateKeyPairSigner, writeKeyPairSigner, type KeyPairSigner } from "@solana/kit";
 
 const keypairPath = process.argv[2] ?? ".keys/agent-accountability-devnet-keypair.json";
 
-let keypair: Keypair;
+let signer: KeyPairSigner;
 if (existsSync(keypairPath)) {
   const bytes = JSON.parse(await readFile(keypairPath, "utf8")) as number[];
-  keypair = Keypair.fromSecretKey(Uint8Array.from(bytes));
+  signer = await createKeyPairSignerFromBytes(Uint8Array.from(bytes));
   console.log(`Reusing existing devnet keypair: ${keypairPath}`);
 } else {
-  keypair = Keypair.generate();
-  await mkdir(dirname(keypairPath), { recursive: true });
-  await writeFile(keypairPath, JSON.stringify(Array.from(keypair.secretKey)) + "\n", { encoding: "utf8", mode: 0o600 });
+  signer = await generateKeyPairSigner(true);
+  await writeKeyPairSigner(signer, keypairPath);
   console.log(`Created devnet keypair: ${keypairPath}`);
 }
 
-console.log(`Fee payer address: ${keypair.publicKey.toBase58()}`);
+console.log(`Fee payer address: ${signer.address}`);
 console.log("");
 console.log("Fund this address with devnet SOL, then run:");
 console.log(`  SOLANA_KEYPAIR=${keypairPath} npm run anchor`);

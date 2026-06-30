@@ -1,7 +1,7 @@
 # Roadmap
 
 What is intentionally **not** built in this release, and why. Each item is a direction, not shipped code —
-the skill ships only what was verified to current (see `VERIFICATION_LEDGER.md`).
+the skill ships only what was verified to current.
 
 ## Near-term (verify interface, then build)
 
@@ -13,10 +13,6 @@ current program toolchain at adoption time.
 ### Production anchor: compressed state
 For high-frequency anchoring, commit roots to compressed state to cut cost. **Verify the current SDK**
 before depending on it — do not assume an interface.
-
-### x402 pay-per-verify
-Charge a micro-USDC fee to verify an attestation + calibration. `x402@1.2.0` exists; a verified Solana
-facilitator package was not confirmed. Verify the current Solana x402 facilitator interface, then build.
 
 ### SAID / Agent Registry binding
 Push the hash-chained, outcome-resolved track record as reputation evidence. SAID Protocol and Solana's

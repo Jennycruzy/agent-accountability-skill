@@ -1,4 +1,4 @@
-# Agent Accountability Skill for Claude Code
+# Agent Accountability Skill for Codex / Claude Code
 
 > A Claude Code / Codex skill that gives autonomous Solana agents a **tamper-evident decision ledger
 > with a devnet anchor path** and a **provable, outcome-grounded calibration score**. An addon to
@@ -67,7 +67,8 @@ cd agent-accountability-skill
 ```
 
 Detects an existing `solana-dev` core skill, offers to install it if missing, and lets you choose
-personal (`~/.claude/skills/`) or project (`./.claude/skills/`) scope.
+Codex personal (`${CODEX_HOME:-~/.codex}/skills`), Claude personal (`~/.claude/skills`), project
+(`./.codex/skills`), or custom scope.
 
 ### Standard Install (Automation)
 
@@ -75,20 +76,20 @@ personal (`~/.claude/skills/`) or project (`./.claude/skills/`) scope.
 ./install.sh -y
 ```
 
-Installs both `solana-dev` (core) and `agent-accountability` to `~/.claude/skills/` and copies `CLAUDE.md`.
+Installs both `solana-dev` (core) and `agent-accountability` to `${CODEX_HOME:-~/.codex}/skills`.
+Use `./install.sh --claude -y` for the Claude Code install path and `CLAUDE.md` copy.
 
 ### Install Comparison
 
 | | `install.sh` | `install-custom.sh` |
 |--|--------------|---------------------|
-| Location | `~/.claude/skills/` | personal / project / custom path |
+| Location | `${CODEX_HOME:-~/.codex}/skills` by default; `--claude` supported | Codex / Claude / project / custom path |
 | Core skill | always installs | detects, then offers |
 | Prompts | `-y` to skip | interactive |
 
 ### If You Already Have solana-dev-skill
 
-`install-custom.sh` finds it (in `~/.claude/skills/solana-dev`, `./.claude/skills/solana-dev`, or
-`~/.claude/solana-dev`) and installs only this addon.
+`install-custom.sh` finds it in Codex, Claude, project, or legacy locations and installs only this addon.
 
 ### Running the reference implementation
 
@@ -109,16 +110,16 @@ npm run x402-serve   # OPTIONAL pay-per-verify server: first `npm i x402-solana 
 
 ## Default Stack (June 2026)
 
-All versions verified 2026-06-30 (see [VERIFICATION_LEDGER.md](VERIFICATION_LEDGER.md)).
+All versions verified 2026-06-30 (see [resources.md](skill/resources.md)).
 
 | Layer | Choice | Notes |
 |-------|--------|-------|
-| Client SDK | `@solana/kit` 6.10.0 | Node ≥ 20.18.0; successor to `@solana/web3.js` |
+| Client SDK | `@solana/kit` 6.10.0 | Node ≥ 20.18.0; latest compatible with `@solana-program/memo` 0.11.2 |
 | Anchor (demo) | `@solana-program/memo` 0.11.2 | program id from `MEMO_PROGRAM_ADDRESS`, not hardcoded |
 | Hashing | SHA-256 over canonical JSON | Node `crypto`; deterministic |
 | Calibration data | Jupiter Predict `api.jup.ag/prediction/v1` | `x-api-key`; **US/SK IP-blocked** |
 | MCP | `@modelcontextprotocol/sdk` 1.29.0 | read-only verify/score tools |
-| Testing | Vitest 2.x | pure spine + mandatory tamper test |
+| Testing | Vitest 4.x | pure spine + mandatory tamper test |
 
 ## Agents
 
@@ -225,11 +226,8 @@ Anchored on-chain.
 │   ├── anchor-root-memo.ts         # devnet Memo anchor script; prints a real signature when funded
 │   └── verify-and-tamper/          # chain-break detection
 ├── test/                           # vitest
-├── docs/                           # adr.md, roadmap.md
-├── VERIFICATION_LEDGER.md          # every external fact + source + date
-├── BUILD_LOG.md                    # phase gates + anchor signature status
-├── AUDIT_REPORT.md                 # self-audit (PASS/FAIL)
-└── SUBMISSION.md                   # PR text + questionnaire
+├── docs/                           # roadmap.md
+└── README.md                       # install, examples, stack, and submission notes
 ```
 
 ## Development Workflow
@@ -237,13 +235,13 @@ Anchored on-chain.
 ### Two-Strike Rule
 
 If the same build, test, or verification step fails **twice** on the same root cause, **STOP**: write the
-exact error, the two attempts, and the options to [BUILD_LOG.md](BUILD_LOG.md), and ask. Do not loop, do
-not silently work around it, do not delete a failing test to make it pass.
+exact error, the two attempts, and the options in working notes, and ask. Do not loop, do not silently
+work around it, do not delete a failing test to make it pass.
 
 ### Verify everything
 
-No external fact (endpoint, version, program id, account shape) enters the code unverified. Every one is
-recorded in [VERIFICATION_LEDGER.md](VERIFICATION_LEDGER.md) with its primary source and date.
+No external fact (endpoint, version, program id, account shape) enters the code unverified. Keep source
+links and version notes current in [resources.md](skill/resources.md).
 
 ### Branch convention
 

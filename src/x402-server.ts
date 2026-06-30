@@ -3,9 +3,9 @@
  * over HTTP, settling on Solana via the x402 protocol.
  *
  * OPTIONAL INTEGRATION. The core spine (ledger / scoring / MCP) does NOT depend on this. The Solana x402
- * stack (`x402-solana`, `@solana/web3.js`, `@solana/spl-token`) lives in `optionalDependencies` and is
+ * stack (`x402-solana`, `@solana/web3.js`, `@solana/spl-token`) is NOT installed by default and is
  * loaded LAZILY here via dynamic import, so:
- *   - someone running only the spine can `npm install --omit=optional` and never pull a second Solana SDK;
+ *   - someone running only the spine never pulls a second Solana SDK;
  *   - this module type-checks and is importable without the x402 packages present (types below are local);
  *   - running the server without them throws one clear "install" error instead of a cryptic resolve fail.
  *
@@ -84,7 +84,7 @@ interface X402Utils {
 }
 
 const INSTALL_HINT =
-  "x402 integration is optional and not installed. Install it to run the pay-per-verify server:\n" +
+  "x402 integration is optional and not installed by default. Install it to run the pay-per-verify server:\n" +
   "  npm install x402-solana @solana/web3.js @solana/spl-token";
 
 /**
