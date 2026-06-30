@@ -23,8 +23,8 @@ sends on devnet via `@solana/kit`, returning the confirmed **signature** — the
 $ npm run anchor
 Chain head to anchor: 9f3c…
 Anchored on-chain.
-  signature : <REAL_SIGNATURE>
-  explorer  : https://explorer.solana.com/tx/<REAL_SIGNATURE>?cluster=devnet
+  signature : <signature printed by the funded run>
+  explorer  : https://explorer.solana.com/tx/<signature printed by the funded run>?cluster=devnet
 ```
 
 ### Config (no hardcoding)
@@ -33,6 +33,7 @@ Anchored on-chain.
 | `SOLANA_RPC_URL` | `https://api.devnet.solana.com` | RPC endpoint |
 | `SOLANA_RPC_WS_URL` | `wss://api.devnet.solana.com` | subscriptions (confirmation) |
 | `SOLANA_KEYPAIR` | _(unset)_ | path to a funded 64-byte secret-key JSON; if unset, an ephemeral devnet key is airdropped |
+| `SOLANA_AIRDROP_LAMPORTS` | `10000000` | devnet-only airdrop size for the ephemeral signer |
 
 > Devnet airdrop faucets are frequently rate-limited. For a reliable run, set `SOLANA_KEYPAIR` to a
 > funded devnet wallet, or point `SOLANA_RPC_URL` at a provider whose airdrop works. Never airdrop or

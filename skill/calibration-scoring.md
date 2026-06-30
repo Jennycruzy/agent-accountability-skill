@@ -20,7 +20,7 @@ Each scored item:
 ```ts
 interface ScoredDecision {
   pAgentYes: number;   // agent's probability of YES (side-normalized: "no" view → 1 - conviction)
-  pMarketYes: number;  // market-implied probability at decision time (buyYesPriceUsd / 1e6)
+  pMarketYes: number | null;  // market-implied probability at decision time, or null if not captured
   outcomeYes: 0 | 1;   // realized outcome (1 = resolved YES)
 }
 ```
@@ -74,11 +74,12 @@ Market-relative (needs decision-time price)
 > is **outcome-blind**: convictions derive from `sha256(marketId)`, never the result, so a skill score
 > near 0 is the expected honest outcome and nothing is cherry-picked.
 >
-> **Why market metrics are n/a.** `edgeOverMarket`, `brierMarket`, and `sharpe` need the *decision-time*
-> market price. A resolved market's price has collapsed to its settlement value (0 or 1 = the outcome),
-> so feeding it in would make the market a perfect oracle and fabricate the agent's edge. When **any**
-> decision lacks a decision-time price, `scoreCalibration` sets `marketMetricsAvailable=false` and reports
-> those fields as `null`. Capture OPEN-market snapshots before resolution to populate them.
+> **Why market metrics may be n/a.** `edgeOverMarket`, `brierMarket`, and `sharpe` need the
+> *decision-time* market price. A resolved market's price has collapsed to its settlement value
+> (0 or 1 = the outcome), so feeding it in would make the market a perfect oracle and fabricate the
+> agent's edge. `scoreCalibration` computes market-relative metrics only over decisions with a real
+> decision-time price; missing prices stay excluded. Capture OPEN-market snapshots before resolution to
+> populate them.
 
 ## Guardrails
 - Probabilities are validated to `[0,1]`; `outcomeYes` to `{0,1}`. Bad input throws, never silently scores.

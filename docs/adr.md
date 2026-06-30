@@ -5,8 +5,8 @@ Date: 2026-06-30 · Phase 0 (Recon/Verifier) output · All decisions trace to `V
 ## Context
 
 A Claude Code / Codex **building skill** for the Solana AI Kit. It teaches a coding agent to give an
-autonomous Solana agent a **tamper-evident, on-chain-anchored decision ledger** plus a **provable,
-outcome-grounded calibration score** benchmarked against Jupiter Predict resolutions. Addon to the
+autonomous Solana agent a **tamper-evident decision ledger with a Solana anchor path** plus a
+**provable, outcome-grounded calibration score** benchmarked against Jupiter Predict resolutions. Addon to the
 core `solana-dev-skill`; delegates program/test/security fundamentals to it.
 
 ## Decisions
@@ -25,8 +25,10 @@ Aligns with kit + core skill. Anchor demo uses `@solana-program/memo` 0.11.2. Le
 
 ### D4 — Anchor: SPL Memo on devnet for the demo
 Program ID loaded from `MEMO_PROGRAM_ADDRESS` (never hardcoded). Memo instruction via
-`getAddMemoInstruction`. Devnet RPC is **not** geo-blocked, so a **real signature is producible in
-this environment**. Production paths (minimal PDA, compressed state) are documented roadmap. Ledger 4.x.
+`getAddMemoInstruction`. Devnet anchoring is real code, but this environment could not produce the
+artifact because public airdrop returned `429 Too Many Requests`; a real signature requires a funded
+devnet fee-payer or working provider faucet. Production paths (minimal PDA, compressed state) are
+documented roadmap. Ledger 4.x.
 
 ### D5 — Ground truth = Jupiter Predict REST `result` field
 `status`/`result` from `GET /markets/{id}` and `GET /events`. Implied prob = `buyYesPriceUsd/1e6`.
@@ -86,6 +88,6 @@ exact format must be confirmed with the operator/sponsor before opening the skil
 ## What each example will prove
 | Example | Real artifact it produces |
 |---------|---------------------------|
-| `anchor-root-memo.ts` | A **real devnet tx signature** anchoring the chain head; README links it on an explorer. |
+| `anchor-root-memo.ts` | A **real devnet tx signature** anchoring the chain head when run with a funded fee-payer; README/BUILD_LOG record the current pending status. |
 | `verify-and-tamper/` | `verify-chain` PASSES clean, then FAILS after one byte is mutated — deterministic, reproducible. |
-| `score-a-real-market/` | Brier + edge-over-market + Sharpe over a resolved-outcomes dataset, no trade, no geo-blocked call. Real-data provenance per Risk-1 resolution. |
+| `score-a-real-market/` | Brier/hit-rate/reliability over a real resolved-outcomes dataset, no trade, no geo-blocked call. Edge-over-market and Sharpe require decision-time prices and are `n/a` in the committed fixture. |

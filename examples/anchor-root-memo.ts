@@ -1,11 +1,11 @@
 /**
  * Example: anchor a decision-ledger chain head on Solana devnet via the SPL Memo program.
  *
- * Produces a REAL, explorer-linkable transaction signature. Run:
+ * Produces a real, explorer-linkable transaction signature when the fee payer is funded. Run:
  *   npm run anchor
  *
- * Uses an ephemeral devnet keypair funded by airdrop unless SOLANA_KEYPAIR is set. Devnet RPC is not
- * geo-restricted, so this runs anywhere.
+ * Uses an ephemeral devnet keypair funded by airdrop unless SOLANA_KEYPAIR is set. Public devnet
+ * faucets are often rate-limited; for a reliable run, set SOLANA_KEYPAIR to a funded devnet wallet.
  */
 
 import { appendDecision, headHash, type LedgerEntry } from "../src/ledger.js";

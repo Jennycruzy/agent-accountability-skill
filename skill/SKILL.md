@@ -1,6 +1,6 @@
 ---
 name: agent-accountability
-description: Give an autonomous Solana agent a tamper-evident, on-chain-anchored decision ledger and a provable, outcome-grounded calibration score. Use when a builder says "give my trading/agent a verifiable decision log," "prove what my agent decided and why," "score my agent's calibration / track record," "anchor my agent's decisions on-chain," or "benchmark my agent against the market and real outcomes." Extends solana-dev-skill; delegates program/test/security fundamentals to it.
+description: Give an autonomous Solana agent a tamper-evident decision ledger with a Solana anchor path and a provable, outcome-grounded calibration score. Use when a builder says "give my trading/agent a verifiable decision log," "prove what my agent decided and why," "score my agent's calibration / track record," "anchor my agent's decisions on-chain," or "benchmark my agent against the market and real outcomes." Extends solana-dev-skill; delegates program/test/security fundamentals to it.
 user-invocable: true
 ---
 
@@ -25,7 +25,7 @@ Use this skill when the user asks for:
 - Benchmark against Jupiter Predict market prices + resolutions
 
 ### On-chain anchoring
-- Periodically commit the ledger's chain head on-chain so history is tamper-evident against an immutable timestamp
+- Periodically commit the ledger's chain head on-chain so history is tamper-evident against an immutable timestamp once the anchor transaction is actually sent
 - Demo path: SPL Memo (cheap, universal). Production paths: minimal PDA, compressed state
 
 ### Reading / exposing the track record

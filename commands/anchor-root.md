@@ -15,6 +15,7 @@ Commit `headHash(chain)` on-chain via a Memo instruction and return a real, expl
    - `SOLANA_RPC_URL` (default `https://api.devnet.solana.com`), `SOLANA_RPC_WS_URL`.
    - `SOLANA_KEYPAIR` → path to a funded devnet key. If unset, an ephemeral key is airdropped (devnet
      faucets are often rate-limited — prefer a funded `SOLANA_KEYPAIR` for a reliable run).
+   - `SOLANA_AIRDROP_LAMPORTS` → devnet-only airdrop size for the ephemeral signer.
 
 3. **Anchor.** `npm run anchor` (or call `anchorHead(headHashHex)` from
    [onchain-anchor.md](../skill/onchain-anchor.md)). The Memo program id is loaded from

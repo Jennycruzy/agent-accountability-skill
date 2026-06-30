@@ -55,26 +55,27 @@ describe("calibration scoring", () => {
     expect(toScoredDecision({ side: "yes", conviction: 0.7, marketYesPriceUsdMicro: null, result: "yes" }).pMarketYes).toBeNull();
   });
 
-  it("reports market-relative metrics as null (never a fabricated benchmark) when any price is missing", () => {
+  it("computes market-relative metrics on the priced subset when some prices are missing", () => {
     const r = scoreCalibration([
       { pAgentYes: 0.7, pMarketYes: null, outcomeYes: 1 },
-      { pAgentYes: 0.3, pMarketYes: 0.4, outcomeYes: 0 }, // even one missing → all market metrics null
+      { pAgentYes: 0.3, pMarketYes: 0.4, outcomeYes: 0 },
     ]);
-    expect(r.marketMetricsAvailable).toBe(false);
-    expect(r.brierMarket).toBeNull();
-    expect(r.edgeOverMarket).toBeNull();
-    expect(r.meanReturn).toBeNull();
+    expect(r.nMarket).toBe(1);
+    expect(r.marketMetricsAvailable).toBe(true);
+    expect(r.brierMarket).toBeCloseTo(0.16, 10);
+    expect(r.edgeOverMarket).toBeCloseTo(0.16 - 0.09, 10);
+    expect(r.meanReturn).toBeCloseTo(1 / 0.6 - 1, 10);
     expect(r.sharpe).toBeNull();
-    // Agent-vs-real-outcome metrics are still computed.
     expect(r.brierAgent).toBeCloseTo((0.09 + 0.09) / 2, 10);
     expect(r.hitRate).toBe(1);
   });
 
-  it("still computes market metrics when every decision carries a price", () => {
+  it("computes market metrics when every decision carries a price", () => {
     const r = scoreCalibration([
       { pAgentYes: 0.7, pMarketYes: 0.6, outcomeYes: 1 },
       { pAgentYes: 0.3, pMarketYes: 0.4, outcomeYes: 0 },
     ]);
+    expect(r.nMarket).toBe(2);
     expect(r.marketMetricsAvailable).toBe(true);
     expect(r.brierMarket).not.toBeNull();
     expect(r.edgeOverMarket).not.toBeNull();

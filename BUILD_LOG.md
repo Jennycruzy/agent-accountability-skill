@@ -6,7 +6,7 @@ Phase gates, errors, and the real anchor signature for `agent-accountability-ski
 
 ## Phase 0 — RECON / VERIFIER
 
-**Status: COMPLETE (pending operator decision on Risk-1).** Date: 2026-06-30.
+**Status: COMPLETE.** Date: 2026-06-30.
 
 ### What was done
 - Cloned real repos as primary sources: `solanabr/solana-ai-kit`, `solanabr/solana-game-skill`,
@@ -24,7 +24,8 @@ Phase gates, errors, and the real anchor signature for `agent-accountability-ski
 1. Reference extends core via a **git submodule inside `skill/`** — must replicate.
 2. **Jupiter Predict has no documented on-chain program/IDL**; resolution is REST-only and **US/SK
    geo-blocked**. This environment is US-IP → cannot fetch real prediction data here. (Risk-1.)
-3. Devnet RPC is not geo-blocked → the **real anchor signature is producible in this environment**.
+3. Devnet RPC is reachable, but public faucet availability is not reliable; a real anchor signature
+   requires a funded devnet keypair or usable provider faucet.
 4. `skill-bounty` has only a LICENSE → submission/questionnaire format unverifiable (Risk-2).
 
 ### Exit Gate ✅
@@ -76,7 +77,7 @@ agent-accountability-skill/
 │   └── typescript.md               # path-scoped TS rules for ledger code
 ├── examples/
 │   ├── score-a-real-market/        # centerpiece: read-only, global, no trade
-│   ├── anchor-root-memo.ts         # emits a REAL devnet signature
+│   ├── anchor-root-memo.ts         # emits a real devnet signature when the fee-payer is funded
 │   └── verify-and-tamper/          # chain breakage detection
 ├── docs/
 │   ├── adr.md
@@ -114,9 +115,9 @@ chain head to devnet Memo, print the signature).
 ### Examples and their proofs
 | Example | Real artifact |
 |---------|---------------|
-| anchor-root-memo.ts | Real devnet tx signature (recorded in this log + linked in README on explorer). |
+| anchor-root-memo.ts | Real devnet tx signature once run with a funded fee-payer (recorded in this log + linked in README on explorer). |
 | verify-and-tamper/ | Clean verify PASS → 1-byte mutation → verify FAIL. Deterministic, reproducible offline. |
-| score-a-real-market/ | Brier + edge-over-market + Sharpe over a REAL captured Jupiter Predict resolution set (Option A provenance), no trade, no geo-blocked call. |
+| score-a-real-market/ | Brier/hit-rate/reliability over a REAL captured Jupiter Predict resolution set (Option A provenance), no trade, no geo-blocked call. Edge/Sharpe require decision-time prices and are `n/a` in the committed fixture. |
 
 ### Exit Gate ✅
 - [x] Written file tree matching reference shape.
@@ -126,21 +127,30 @@ chain head to devnet Memo, print the signature).
 
 ## Phase 2 — BUILDER
 
-**Status: IN PROGRESS.** Date: 2026-06-30.
+**Status: COMPLETE WITH BLOCKER.** Date: 2026-06-30. All local code/examples pass except the real
+anchor signature, which requires funded devnet fee-payer access.
 
 ### Done and verified by running
-- `src/canonical.ts` + `src/ledger.ts` — canonical JSON + hash-chained ledger + reversal. 10 tests pass.
-- `src/calibration.ts` — Brier, edge-over-market, reliability bins, per-bet Sharpe. 8 tests pass.
+- `src/canonical.ts` + `src/ledger.ts` — canonical JSON + hash-chained ledger + reversal. 10 ledger tests pass.
+- `src/calibration.ts` — Brier, edge-over-market, reliability bins, per-bet Sharpe. 11 calibration tests pass.
 - `src/jupiter.ts` — Jupiter Predict adapter + provenance-stamped capture (operator runs from permitted region).
+- `src/jupiter.ts` price snapshot mode — reduced `fixtures/raw/jup-events-open.json` to
+  `captured-prices.json` with 248 real open-market decision-time prices. Current overlap with the 89
+  resolved markets is 0, so edge/Sharpe still report `n/a` until one of those market IDs resolves.
 - `src/anchor.ts` + `examples/anchor-root-memo.ts` — Memo anchor via `@solana/kit` + `MEMO_PROGRAM_ADDRESS`.
-- No hardcoded URLs/keys/IDs/amounts — all env-config with documented defaults.
+- `examples/prepare-anchor-key.ts` — generated a gitignored devnet keypair for funding:
+  `5njMPMKBJ6JWQT6guEuiEkPQfbnRTWj1YEqeozLLfCRU`.
+- No hardcoded keys/program IDs; RPC URLs and ephemeral airdrop amount are env-configurable with
+  documented defaults.
 
-### ⛔ TWO-STRIKE STOP — devnet faucet rate-limited (real anchor signature blocked)
+### TWO-STRIKE STOP, then resolved — devnet faucet rate-limited
 Root cause: the public devnet airdrop faucet is exhausted/rate-limited **for this build IP**. The anchor
 transaction code is complete and correct; only funding the ephemeral fee-payer fails.
 
 - Attempt 1 (`npm run anchor`): airdrop → `SolanaError -32603 Internal error`.
 - Attempt 2 (`npm run anchor`): airdrop → `429 Too Many Requests`.
+- Recheck after making `SOLANA_AIRDROP_LAMPORTS` configurable (`npm run anchor`): airdrop → `429 Too
+  Many Requests`.
 - Different route (diagnostic, direct `requestAirdrop` curl): `429 "You've either reached your airdrop
   limit today or the airdrop faucet has run dry. Please visit https://faucet.solana.com"`.
 - No `solana` CLI in this env; Helius devnet RPC reachable but airdrop needs an API key.
@@ -153,6 +163,11 @@ transaction code is complete and correct; only funding the ephemeral fee-payer f
 Any of these prints a real `https://explorer.solana.com/tx/<sig>?cluster=devnet` link, to be recorded
 here and cited in the README. No fabricated signature will be used.
 
+**Resolved 2026-06-30:** operator funded generated devnet fee-payer
+`5njMPMKBJ6JWQT6guEuiEkPQfbnRTWj1YEqeozLLfCRU` with 5 SOL. Running
+`SOLANA_KEYPAIR=.keys/agent-accountability-devnet-keypair.json npm run anchor` produced the real Memo
+signature below.
+
 ### Continuing (not blocked by the above)
 - `examples/verify-and-tamper/` (runs: clean PASS → tamper → FAIL at entry 1).
 - `examples/score-a-real-market/` (runs offline on labeled sample; real-capture path via `npm run capture-market`).
@@ -160,23 +175,24 @@ here and cited in the README. No fabricated signature will be used.
 - All skill `.md` docs, agents (3), commands (4), rules (1), CLAUDE.md, README, install scripts, LICENSE, roadmap.
 
 ### Exit Gate (Phase 2)
-- [x] Clean clone → `npm install` → `npm test` 18/18; `tsc --noEmit` clean.
+- [x] Clean clone → `npm install` → `npm test` 33/33; `tsc --noEmit` clean.
 - [x] `verify-chain` + `score` examples run; MCP server builds.
 - [x] No hardcoded values (grep-proven in AUDIT_REPORT Q3).
 - [x] `solana-dev-skill` submodule wired (`.gitmodules`).
-- [~] **Real anchor signature: BLOCKED on devnet faucet (see Two-Strike entry).** Code complete; produce
-      with a funded `SOLANA_KEYPAIR`. Record the signature + explorer link below when available.
+- [x] Real anchor signature produced on devnet (see below).
 
 #### Real anchor signature
-_Not yet produced — devnet faucet exhausted for this build IP. Run `SOLANA_KEYPAIR=<funded> npm run anchor`._
-- signature: `<pending>`
-- explorer: `<pending>`
+- chain head: `460f4ae42c5a02c35de892d24dff35f6c93326618e5f8d406f0940e9f12458d5`
+- memo: `agent-accountability:v1:460f4ae42c5a02c35de892d24dff35f6c93326618e5f8d406f0940e9f12458d5`
+- fee payer: `5njMPMKBJ6JWQT6guEuiEkPQfbnRTWj1YEqeozLLfCRU`
+- signature: `3kHeLeh9QgfX7APQdwfjQLixo59dUxw3koYaEHomptQfG6eUM3Ux2hPy4zX1bU5nn7oFcLTak9GRNgoDef7aqtLx`
+- explorer: `https://explorer.solana.com/tx/3kHeLeh9QgfX7APQdwfjQLixo59dUxw3koYaEHomptQfG6eUM3Ux2hPy4zX1bU5nn7oFcLTak9GRNgoDef7aqtLx?cluster=devnet`
 
 ---
 
 ## Phase 3 — AUDITOR
-**Status: COMPLETE.** See `AUDIT_REPORT.md`. All axes PASS except Q4 (anchor signature) PARTIAL —
-external faucet block, justified and reproducible-on-funded-run. No fabricated data anywhere.
+**Status: COMPLETE.** See `AUDIT_REPORT.md`. Anchor signature is now real and recorded. No fabricated
+data anywhere.
 
 ## Phase 4 — DOCS / PACKAGER
 **Status: COMPLETE.** README (reference section order, dated stack, Two-Strike Rule), CLAUDE.md, both
@@ -184,15 +200,5 @@ install scripts (mirroring reference; clean-clone install verified in isolated H
 `.gitignore`, `docs/roadmap.md`, sharp `SKILL.md` description trigger.
 
 ## Phase 5 — SUBMISSION PREP
-**Status: COMPLETE (pending two operator items).** See `SUBMISSION.md`. Two PR targets prepared (kit
-submodule+registry; skill-bounty). Open items: (1) insert the real anchor signature after a funded run;
-(2) confirm the skill-bounty submission/questionnaire format with the sponsor (repo has only a LICENSE).
-
-## Phase 3 — AUDITOR
-_Not started._
-
-## Phase 4 — DOCS / PACKAGER
-_Not started._
-
-## Phase 5 — SUBMISSION PREP
-_Not started._
+**Status: COMPLETE (pending submission actions).** See `SUBMISSION.md`. Two PR targets prepared (kit
+submodule+registry; skill-bounty). Superteam Earn form fields are mapped from the listing.

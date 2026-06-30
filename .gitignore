@@ -5,6 +5,7 @@
 .secrets
 
 # Keys (never commit) — Solana keypairs, certs
+.keys/
 *.pem
 *.key
 *.p12

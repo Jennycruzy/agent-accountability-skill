@@ -1,7 +1,7 @@
 # Agent Accountability Skill for Claude Code
 
-> A Claude Code / Codex skill that gives autonomous Solana agents a **tamper-evident, on-chain-anchored
-> decision ledger** and a **provable, outcome-grounded calibration score**. An addon to
+> A Claude Code / Codex skill that gives autonomous Solana agents a **tamper-evident decision ledger
+> with a devnet anchor path** and a **provable, outcome-grounded calibration score**. An addon to
 > [solana-dev-skill](https://github.com/solana-foundation/solana-dev-skill), built for the
 > [Solana AI Kit](https://github.com/solanabr/solana-ai-kit).
 
@@ -14,12 +14,14 @@ This skill packages the expert patterns to give an agent:
 
 1. **A tamper-evident decision ledger** — each decision (conviction + inputs + rationale) is recorded
    *before* the agent acts, in an append-only hash chain. Editing any past entry breaks verification.
-2. **An on-chain anchor** — the chain head is committed on-chain (SPL Memo demo; PDA/compressed for
-   production), so history is tamper-evident against an immutable, timestamped transaction.
+2. **An on-chain anchor path** — the chain head can be committed on-chain (SPL Memo demo; PDA/compressed
+   for production), so history is tamper-evident against an immutable, timestamped transaction once a
+   funded run produces the signature.
 3. **Outcome-grounded calibration** — the agent's recorded convictions are scored against **real
-   outcomes** (Jupiter Predict resolutions), benchmarked against the market-implied probability:
-   **Brier score**, **edge over market**, and a rolling **Sharpe-style track record** — computed
-   read-only, with no trade and no geo-restricted call.
+   outcomes** (Jupiter Predict resolutions). The scoring engine supports **Brier score**,
+   **edge over market**, and a rolling **Sharpe-style track record**; the committed live demo shows the
+   real Brier path, while market-relative metrics remain `n/a` until decision-time market prices are
+   captured before resolution.
 
 It **extends** the core `solana-dev-skill` and delegates program/test/security fundamentals to it.
 
@@ -92,10 +94,14 @@ Installs both `solana-dev` (core) and `agent-accountability` to `~/.claude/skill
 
 ```bash
 npm install          # Node >= 20.18.0
-npm test             # 18 tests: canonical JSON, hash chain + tamper detection, calibration
+npm test             # 33 tests: canonical JSON, hash chain + tamper detection, calibration, x402
 npm run verify-chain # builds a chain, verifies it, tampers, shows detection
 npm run score        # calibration report over REAL captured Jupiter Predict outcomes
+npm run capture-market -- --prices examples/score-a-real-market/fixtures/captured-prices.json
+                    # capture real OPEN-market prices for future edge/Sharpe once those markets resolve
 npm run attest       # ledger -> verify -> score (real outcomes) -> self-hashed reputation attestation
+npm run prepare-anchor-key
+                    # create/reuse a gitignored devnet fee-payer key and print the address to fund
 npm run anchor       # anchors the chain head on devnet -> real signature (needs a funded key)
 npm run x402-serve   # OPTIONAL pay-per-verify server: first `npm i x402-solana @solana/web3.js @solana/spl-token`,
                      # then set X402_TREASURY_ADDRESS + X402_FACILITATOR_URL
@@ -167,22 +173,28 @@ Market-relative (needs decision-time price)
 > its settlement value (0/1) — using it would make "the market" a perfect oracle and fabricate the edge.
 > Capture OPEN-market price snapshots to populate those. Re-derive everything with
 > `npm run capture-market -- <out> --from <raw…>` then `build-illustrative-decisions.ts`.
+>
+> **Decision-time price artifact.** `fixtures/captured-prices.json` contains 248 real open-market price
+> snapshots reduced from `fixtures/raw/jup-events-open.json`. They currently overlap with 0 of the 89
+> resolved markets, so the benchmark remains `n/a`; once any captured `marketId` resolves, refresh
+> `captured-resolutions.json` and rerun `build-illustrative-decisions.ts` to print real edge/Sharpe.
 
-### On-chain anchor (real signature)
+### On-chain anchor (real devnet signature)
 
 ```bash
+$ npm run prepare-anchor-key
+Fee payer address: 5njMPMKBJ6JWQT6guEuiEkPQfbnRTWj1YEqeozLLfCRU
+
 $ SOLANA_KEYPAIR=~/.config/solana/devnet.json npm run anchor
-Chain head to anchor: 9f3c…
+Chain head to anchor: 460f4ae42c5a02c35de892d24dff35f6c93326618e5f8d406f0940e9f12458d5
 Anchored on-chain.
-  signature : <signature>
-  explorer  : https://explorer.solana.com/tx/<signature>?cluster=devnet
+  signature : 3kHeLeh9QgfX7APQdwfjQLixo59dUxw3koYaEHomptQfG6eUM3Ux2hPy4zX1bU5nn7oFcLTak9GRNgoDef7aqtLx
+  explorer  : https://explorer.solana.com/tx/3kHeLeh9QgfX7APQdwfjQLixo59dUxw3koYaEHomptQfG6eUM3Ux2hPy4zX1bU5nn7oFcLTak9GRNgoDef7aqtLx?cluster=devnet
 ```
 
-> **Real anchor signature:** _pending a funded devnet run._ The transaction code is complete and
-> verified against `@solana/kit` 6.10.0; producing the signature requires a funded fee-payer (public
-> devnet faucets are frequently rate-limited — set `SOLANA_KEYPAIR` to a funded devnet wallet). The real
-> signature and explorer link are recorded in [BUILD_LOG.md](BUILD_LOG.md) once produced. No signature is
-> fabricated here.
+> **Real anchor signature:** produced on devnet with a funded fee-payer. The Memo commits chain head
+> `460f4ae42c5a02c35de892d24dff35f6c93326618e5f8d406f0940e9f12458d5`; the explorer link above is the
+> citable on-chain artifact.
 
 ## Repository Structure
 
@@ -210,12 +222,12 @@ Anchored on-chain.
 ├── examples/
 │   ├── score-a-real-market/        # centerpiece: read-only calibration over real outcomes
 │   ├── attest-reputation/          # ledger -> score -> registry-ready attestation
-│   ├── anchor-root-memo.ts         # real devnet signature
+│   ├── anchor-root-memo.ts         # devnet Memo anchor script; prints a real signature when funded
 │   └── verify-and-tamper/          # chain-break detection
 ├── test/                           # vitest
 ├── docs/                           # adr.md, roadmap.md
 ├── VERIFICATION_LEDGER.md          # every external fact + source + date
-├── BUILD_LOG.md                    # phase gates + the real anchor signature
+├── BUILD_LOG.md                    # phase gates + anchor signature status
 ├── AUDIT_REPORT.md                 # self-audit (PASS/FAIL)
 └── SUBMISSION.md                   # PR text + questionnaire
 ```

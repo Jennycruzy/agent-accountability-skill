@@ -11,6 +11,8 @@
  *   SOLANA_RPC_WS_URL   (default wss://api.devnet.solana.com)
  *   SOLANA_KEYPAIR      path to a 64-byte secret key JSON; if unset, an ephemeral devnet key is used
  *                       and funded via airdrop.
+ *   SOLANA_AIRDROP_LAMPORTS
+ *                       devnet-only airdrop size for the ephemeral signer.
  */
 
 import { readFile } from "node:fs/promises";
@@ -37,16 +39,25 @@ export interface AnchorConfig {
   rpcUrl: string;
   rpcWsUrl: string;
   keypairPath: string | undefined;
+  airdropLamports: bigint;
 }
 
 /** Devnet airdrop for the ephemeral demo signer (devnet-only convenience). Override via SOLANA_KEYPAIR. */
-const DEVNET_AIRDROP_LAMPORTS = 10_000_000n;
+const DEFAULT_DEVNET_AIRDROP_LAMPORTS = 10_000_000n;
+
+function parseLamportsFromEnv(value: string | undefined): bigint {
+  if (value == null || value === "") return DEFAULT_DEVNET_AIRDROP_LAMPORTS;
+  const parsed = BigInt(value);
+  if (parsed <= 0n) throw new Error("SOLANA_AIRDROP_LAMPORTS must be a positive integer");
+  return parsed;
+}
 
 export function anchorConfigFromEnv(env: NodeJS.ProcessEnv = process.env): AnchorConfig {
   return {
     rpcUrl: env.SOLANA_RPC_URL ?? "https://api.devnet.solana.com",
     rpcWsUrl: env.SOLANA_RPC_WS_URL ?? "wss://api.devnet.solana.com",
     keypairPath: env.SOLANA_KEYPAIR,
+    airdropLamports: parseLamportsFromEnv(env.SOLANA_AIRDROP_LAMPORTS),
   };
 }
 
@@ -76,7 +87,7 @@ export async function anchorHead(headHashHex: string, cfg = anchorConfigFromEnv(
     // Ephemeral signer for the demo, funded on devnet. Never do this on mainnet.
     signer = await generateKeyPairSigner();
     const airdrop = airdropFactory({ rpc, rpcSubscriptions });
-    await airdrop({ recipientAddress: signer.address, lamports: lamports(DEVNET_AIRDROP_LAMPORTS), commitment: "confirmed" });
+    await airdrop({ recipientAddress: signer.address, lamports: lamports(cfg.airdropLamports), commitment: "confirmed" });
   }
 
   const { value: latestBlockhash } = await rpc.getLatestBlockhash({ commitment: "confirmed" }).send();

@@ -95,14 +95,15 @@ console.log(`  Hit rate             ${pct(report.hitRate)}`);
 
 console.log(`\nMarket-relative (needs decision-time price)`);
 if (report.marketMetricsAvailable) {
+  console.log(`  Priced decisions     ${report.nMarket}/${report.n}   (only real decision-time prices are benchmarked)`);
   console.log(`  Brier (market)       ${orNa(report.brierMarket, n4)}`);
-  console.log(`  Edge over market     ${report.edgeOverMarket === null ? "n/a" : `${report.edgeOverMarket >= 0 ? "+" : ""}${n4(report.edgeOverMarket)}`}   (>0 ⇒ agent beat the market-implied probability)`);
+  console.log(`  Edge over market     ${report.edgeOverMarket === null ? "n/a" : `${report.edgeOverMarket >= 0 ? "+" : ""}${n4(report.edgeOverMarket)}`}   (>0 ⇒ agent beat the market-implied probability on priced decisions)`);
   console.log(`  Track record (Sharpe ${report.sharpe === null ? "n/a" : report.sharpe.toFixed(3)})   mean per-bet return ${orNa(report.meanReturn, n4)}`);
 } else {
-  console.log(`  Edge over market     n/a   (no decision-time market price captured — the resolved-market`);
-  console.log(`  Brier (market)       n/a    endpoint exposes only post-settlement prices; using them would`);
-  console.log(`  Track record (Sharpe n/a)   make the market a perfect oracle. Capture OPEN-market snapshots`);
-  console.log(`                             to populate these. See src/jupiter.ts.`);
+  console.log(`  Edge over market     n/a   (no resolved decision currently has a matched decision-time`);
+  console.log(`  Brier (market)       n/a    price. Resolved-market prices are post-settlement values;`);
+  console.log(`  Track record (Sharpe n/a)   using them would make the market a perfect oracle. Capture`);
+  console.log(`                             OPEN prices, then refresh outcomes after those markets resolve.)`);
 }
 
 console.log(`\nReliability (are stated convictions honest?)`);

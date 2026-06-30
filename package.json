@@ -1,7 +1,7 @@
 {
   "name": "agent-accountability-skill",
   "version": "0.1.0",
-  "description": "Tamper-evident, on-chain-anchored decision ledger and outcome-grounded calibration scoring for autonomous Solana agents.",
+  "description": "Tamper-evident decision ledger with Solana anchor path and outcome-grounded calibration scoring for autonomous Solana agents.",
   "type": "module",
   "license": "MIT",
   "engines": {
@@ -12,6 +12,7 @@
     "verify-chain": "tsx examples/verify-and-tamper/run.ts",
     "score": "tsx examples/score-a-real-market/run.ts",
     "attest": "tsx examples/attest-reputation/run.ts",
+    "prepare-anchor-key": "tsx examples/prepare-anchor-key.ts",
     "anchor": "tsx examples/anchor-root-memo.ts",
     "capture-market": "tsx src/jupiter.ts",
     "x402-serve": "tsx src/x402-server.ts"

@@ -32,6 +32,8 @@ export interface ReputationAttestation {
     brierAgent: number;
     brierSkillScore: number;
     hitRate: number;
+    /** Number of decisions with real decision-time market prices. */
+    nMarket: number;
     /** Present only when decision-time prices were available; null otherwise (never fabricated). */
     edgeOverMarket: number | null;
     marketMetricsAvailable: boolean;
@@ -68,6 +70,7 @@ export function buildAttestation(args: {
       brierAgent: args.report.brierAgent,
       brierSkillScore: args.report.brierSkillScore,
       hitRate: args.report.hitRate,
+      nMarket: args.report.nMarket,
       edgeOverMarket: args.report.edgeOverMarket,
       marketMetricsAvailable: args.report.marketMetricsAvailable,
     },

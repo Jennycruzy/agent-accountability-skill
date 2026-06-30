@@ -97,6 +97,29 @@ export interface ResolutionFixture {
   markets: CapturedMarket[];
 }
 
+/** Decision-time market price captured while the market is still open. */
+export interface CapturedMarketPrice {
+  marketId: string;
+  eventId?: string;
+  question?: string;
+  capturedAt: string;
+  marketYesPriceUsdMicro: number;
+  status?: string;
+}
+
+/** Provenance-stamped open-price snapshot used for market-relative scoring. */
+export interface PriceSnapshotFixture {
+  provenance: {
+    source: "jupiter-predict";
+    baseUrl: string;
+    endpoint: string;
+    capturedAt: string;
+    note: string;
+    rawSources: RawSource[];
+  };
+  prices: CapturedMarketPrice[];
+}
+
 function asRecord(v: unknown): Record<string, unknown> {
   return typeof v === "object" && v !== null ? (v as Record<string, unknown>) : {};
 }
@@ -152,12 +175,69 @@ export function reduceResolvedMarkets(payload: unknown): CapturedMarket[] {
   return markets;
 }
 
+/** Reduce one API payload to decision-time prices from unresolved/open markets only. */
+export function reduceOpenMarketPrices(payload: unknown, capturedAt: string): CapturedMarketPrice[] {
+  const root = asRecord(payload);
+  const events = Array.isArray(root.data)
+    ? root.data
+    : Array.isArray(root.events)
+      ? root.events
+      : Array.isArray(payload)
+        ? (payload as unknown[])
+        : [];
+
+  const prices: CapturedMarketPrice[] = [];
+  for (const ev of events) {
+    const event = asRecord(ev);
+    const meta = asRecord(event.metadata);
+    const eventId = str(event.eventId) ?? str(meta.eventId);
+    const eventTitle = str(meta.title) ?? str(event.title);
+    const mkts = Array.isArray(event.markets) ? event.markets : [];
+    for (const m of mkts) {
+      const market = asRecord(m);
+      const status = str(market.status);
+      const result = market.result;
+      if (status !== "open" || result !== null) continue;
+      const marketId = str(market.marketId) ?? String(market.id ?? "");
+      if (!marketId) continue;
+      const pricing = asRecord(market.pricing);
+      const priceRaw = pricing.buyYesPriceUsd ?? market.buyYesPriceUsd;
+      const price = typeof priceRaw === "number" ? priceRaw : priceRaw != null ? Number(priceRaw) : NaN;
+      // 0/1e6 are settlement-like, not useful decision-time odds. Keep only tradable-looking prices.
+      if (!Number.isFinite(price) || price <= 0 || price >= 1_000_000) continue;
+      const marketTitle = str(market.title);
+      const question = eventTitle && marketTitle ? `${eventTitle.trim()} — ${marketTitle}` : (eventTitle ?? marketTitle);
+      prices.push({
+        marketId,
+        eventId,
+        question,
+        capturedAt,
+        marketYesPriceUsdMicro: price,
+        status,
+      });
+    }
+  }
+  return prices;
+}
+
 function dedupeByMarketId(lists: CapturedMarket[][]): CapturedMarket[] {
   const byId = new Map<string, CapturedMarket>();
   for (const list of lists) {
     for (const m of list) {
       // First write wins; identical marketIds across captures resolve to the same outcome.
       if (!byId.has(m.marketId)) byId.set(m.marketId, m);
+    }
+  }
+  return [...byId.values()].sort((a, b) => a.marketId.localeCompare(b.marketId));
+}
+
+function dedupePricesByMarketId(lists: CapturedMarketPrice[][]): CapturedMarketPrice[] {
+  const byId = new Map<string, CapturedMarketPrice>();
+  for (const list of lists) {
+    for (const p of list) {
+      const existing = byId.get(p.marketId);
+      // Keep the earliest snapshot for decision-time scoring.
+      if (!existing || p.capturedAt < existing.capturedAt) byId.set(p.marketId, p);
     }
   }
   return [...byId.values()].sort((a, b) => a.marketId.localeCompare(b.marketId));
@@ -187,6 +267,27 @@ export async function captureResolutionFixture(outPath: string, cfg = configFrom
       rawSources: [{ origin: `${cfg.baseUrl}${endpoint}`, sha256: sha256Hex(rawText), resolvedMarkets: markets.length }],
     },
     markets,
+  };
+  await writeFile(outPath, JSON.stringify(fixture, null, 2) + "\n", "utf8");
+  return fixture;
+}
+
+/** Live capture of decision-time prices from open markets (must run from a non-US/SK region). */
+export async function capturePriceSnapshotFixture(outPath: string, cfg = configFromEnv(), endpoint = "/events?status=open"): Promise<PriceSnapshotFixture> {
+  const payload = await getJson(cfg, endpoint);
+  const rawText = JSON.stringify(payload);
+  const capturedAt = new Date().toISOString();
+  const prices = reduceOpenMarketPrices(payload, capturedAt);
+  const fixture: PriceSnapshotFixture = {
+    provenance: {
+      source: "jupiter-predict",
+      baseUrl: cfg.baseUrl,
+      endpoint,
+      capturedAt,
+      note: "Captured live from open Jupiter Predict markets before resolution. Prices are decision-time benchmarks, not settlement prices.",
+      rawSources: [{ origin: `${cfg.baseUrl}${endpoint}`, sha256: sha256Hex(rawText), resolvedMarkets: prices.length }],
+    },
+    prices,
   };
   await writeFile(outPath, JSON.stringify(fixture, null, 2) + "\n", "utf8");
   return fixture;
@@ -229,24 +330,65 @@ export async function buildFixtureFromFiles(
   return fixture;
 }
 
+/** Offline builder: reduce saved raw OPEN-market payloads into a decision-time price fixture. */
+export async function buildPriceSnapshotFromFiles(
+  rawFiles: string[],
+  outPath: string,
+  meta: { baseUrl?: string; endpoint?: string; capturedAt?: string; note?: string } = {},
+): Promise<PriceSnapshotFixture> {
+  const perFile: CapturedMarketPrice[][] = [];
+  const rawSources: RawSource[] = [];
+  const capturedAt = meta.capturedAt ?? new Date().toISOString();
+  for (const file of rawFiles) {
+    const text = await readFile(file, "utf8");
+    const reduced = reduceOpenMarketPrices(JSON.parse(text), capturedAt);
+    perFile.push(reduced);
+    rawSources.push({ origin: file, sha256: sha256Hex(text), resolvedMarkets: reduced.length });
+  }
+  const prices = dedupePricesByMarketId(perFile);
+  const fixture: PriceSnapshotFixture = {
+    provenance: {
+      source: "jupiter-predict",
+      baseUrl: meta.baseUrl ?? configFromEnv().baseUrl,
+      endpoint: meta.endpoint ?? "/events?status=open",
+      capturedAt,
+      note:
+        meta.note ??
+        "Reduced from raw Jupiter Predict OPEN-market payloads. Prices are only included for markets " +
+          "whose source status was open and result was null.",
+      rawSources,
+    },
+    prices,
+  };
+  await writeFile(outPath, JSON.stringify(fixture, null, 2) + "\n", "utf8");
+  return fixture;
+}
+
 // CLI:
 //   live   : JUP_API_KEY=... npm run capture-market               (from a non-US/SK region)
 //   offline: npm run capture-market -- <out> --from <raw...>       (reduce saved GB captures)
+//   prices : npm run capture-market -- --prices <out> [--from <raw...>]
 if (import.meta.url === `file://${process.argv[1]}`) {
   const args = process.argv.slice(2);
+  const priceMode = args.includes("--prices");
   const fromIdx = args.indexOf("--from");
   const positional = (fromIdx === -1 ? args : args.slice(0, fromIdx)).filter((a) => !a.startsWith("--"));
-  const outPath = positional[0] ?? "examples/score-a-real-market/fixtures/captured-resolutions.json";
+  const outPath = positional[0] ?? (priceMode ? "examples/score-a-real-market/fixtures/captured-prices.json" : "examples/score-a-real-market/fixtures/captured-resolutions.json");
 
-  const run = fromIdx === -1
-    ? captureResolutionFixture(outPath)
-    : buildFixtureFromFiles(args.slice(fromIdx + 1), outPath);
+  const run = priceMode
+    ? fromIdx === -1
+      ? capturePriceSnapshotFixture(outPath)
+      : buildPriceSnapshotFromFiles(args.slice(fromIdx + 1), outPath)
+    : fromIdx === -1
+      ? captureResolutionFixture(outPath)
+      : buildFixtureFromFiles(args.slice(fromIdx + 1), outPath);
 
   run
     .then((f) => {
-      console.log(`Captured ${f.markets.length} resolved markets → ${outPath}`);
+      const count = "markets" in f ? f.markets.length : f.prices.length;
+      console.log(`Captured ${count} ${"markets" in f ? "resolved markets" : "open-market prices"} → ${outPath}`);
       console.log(`Provenance: ${f.provenance.capturedAt} via ${f.provenance.baseUrl}${f.provenance.endpoint}`);
-      for (const s of f.provenance.rawSources) console.log(`  raw ${s.origin}  sha256=${s.sha256.slice(0, 16)}…  resolved=${s.resolvedMarkets}`);
+      for (const s of f.provenance.rawSources) console.log(`  raw ${s.origin}  sha256=${s.sha256.slice(0, 16)}…  rows=${s.resolvedMarkets}`);
     })
     .catch((err) => {
       console.error(String(err instanceof Error ? err.message : err));

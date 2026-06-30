@@ -5,14 +5,16 @@
  * derived solely from a sha256 of the marketId, so they cannot have been cherry-picked to flatter the
  * track record. A near-zero skill score is therefore the EXPECTED, correct result — it shows the scorer
  * is not rigged. The real Jupiter Predict outcomes come from captured-resolutions.json; we reference real
- * marketIds and real questions and attach no decision-time price (the resolved-market endpoint exposes
- * only post-settlement prices — see src/jupiter.ts), so market-relative metrics are reported as n/a.
+ * marketIds and real questions. Decision-time prices are attached only when captured-prices.json has an
+ * open-market snapshot for the same marketId; missing prices are never backfilled from post-settlement
+ * values.
  *
  *   npx tsx examples/score-a-real-market/build-illustrative-decisions.ts
  */
 
 import { createHash } from "node:crypto";
 import { readFile, writeFile } from "node:fs/promises";
+import { existsSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { dirname, join } from "node:path";
 
@@ -27,8 +29,18 @@ interface Fixture {
   provenance: { source: string };
   markets: CapturedMarket[];
 }
+interface PriceSnapshot {
+  prices: Array<{
+    marketId: string;
+    capturedAt: string;
+    marketYesPriceUsdMicro: number;
+  }>;
+}
 
 const fixture = JSON.parse(await readFile(join(here, "fixtures", "captured-resolutions.json"), "utf8")) as Fixture;
+const pricePath = join(here, "fixtures", "captured-prices.json");
+const priceFixture = existsSync(pricePath) ? (JSON.parse(await readFile(pricePath, "utf8")) as PriceSnapshot) : null;
+const priceByMarketId = new Map((priceFixture?.prices ?? []).map((p) => [p.marketId, p]));
 
 /** Deterministic, outcome-blind: hash the marketId ONLY. `result` is intentionally never touched here. */
 function deriveDecision(marketId: string): { side: "yes" | "no"; conviction: number } {
@@ -43,16 +55,18 @@ function deriveDecision(marketId: string): { side: "yes" | "no"; conviction: num
 
 const decisions = fixture.markets.map((m) => {
   const { side, conviction } = deriveDecision(m.marketId);
+  const price = priceByMarketId.get(m.marketId);
   return {
     marketId: m.marketId,
     question: m.question ?? m.marketId,
     side,
     conviction,
-    // No decision-time market price: the resolved-market endpoint returns only settlement prices, so we
-    // deliberately omit it rather than pass the outcome in disguise. Market-relative metrics → n/a.
-    decidedAt: null,
+    marketYesPriceUsdMicro: price?.marketYesPriceUsdMicro ?? null,
+    decidedAt: price?.capturedAt ?? null,
   };
 });
+
+const pricedCount = decisions.filter((d) => d.marketYesPriceUsdMicro != null).length;
 
 const out = {
   _comment:
@@ -60,8 +74,9 @@ const out = {
     "deployed agent; side and conviction are derived deterministically from sha256(marketId) and NEVER " +
     "from the outcome, so they cannot be cherry-picked — a near-zero skill score is the expected, honest " +
     "result. marketId/question are REAL Jupiter Predict markets; outcomes are supplied by " +
-    "fixtures/captured-resolutions.json. No decision-time price is recorded (unavailable from the " +
-    "resolved-market endpoint), so edge-over-market and Sharpe are reported as n/a.",
+    "fixtures/captured-resolutions.json. Decision-time prices are attached only when " +
+    "fixtures/captured-prices.json contains an open-market snapshot for the same marketId; missing prices " +
+    "are null, never backfilled from post-settlement prices.",
   generator: "build-illustrative-decisions.ts",
   outcomeBlind: true,
   source: fixture.provenance.source,
@@ -70,3 +85,4 @@ const out = {
 
 await writeFile(join(here, "agent-decisions.json"), JSON.stringify(out, null, 2) + "\n", "utf8");
 console.log(`Wrote ${decisions.length} outcome-blind illustrative decisions over real markets → agent-decisions.json`);
+console.log(`Attached ${pricedCount} real decision-time price(s) from captured-prices.json.`);
