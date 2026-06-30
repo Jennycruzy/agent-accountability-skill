@@ -1,0 +1,17 @@
+{
+  "_comment": "ILLUSTRATIVE agent decision ledger. The convictions and observed market prices here are an example of what an accountable agent records BEFORE acting (conviction + the market-implied probability it saw at decision time). They are not claims about a deployed agent. The OUTCOMES are supplied separately by a resolutions fixture; with the operator's real capture those outcomes are real Jupiter Predict resolutions. marketYesPriceUsdMicro is micro-USD (1000000 = $1.00).",
+  "decisions": [
+    { "marketId": "demo-m1", "question": "Will BTC close above $120k by Jul 1?", "side": "yes", "conviction": 0.72, "marketYesPriceUsdMicro": 600000, "decidedAt": "2026-06-10T12:00:00Z" },
+    { "marketId": "demo-m2", "question": "Will ETH close above $5k by Jul 1?", "side": "yes", "conviction": 0.55, "marketYesPriceUsdMicro": 500000, "decidedAt": "2026-06-10T12:05:00Z" },
+    { "marketId": "demo-m3", "question": "Will the Fed cut rates in July?", "side": "no", "conviction": 0.65, "marketYesPriceUsdMicro": 450000, "decidedAt": "2026-06-11T09:00:00Z" },
+    { "marketId": "demo-m4", "question": "Will SOL close above $250?", "side": "yes", "conviction": 0.80, "marketYesPriceUsdMicro": 700000, "decidedAt": "2026-06-11T09:10:00Z" },
+    { "marketId": "demo-m5", "question": "Will token X list on a major exchange?", "side": "yes", "conviction": 0.40, "marketYesPriceUsdMicro": 300000, "decidedAt": "2026-06-12T15:00:00Z" },
+    { "marketId": "demo-m6", "question": "Will Team A win the match?", "side": "yes", "conviction": 0.60, "marketYesPriceUsdMicro": 550000, "decidedAt": "2026-06-13T18:00:00Z" },
+    { "marketId": "demo-m7", "question": "Will there be a government shutdown by Aug?", "side": "no", "conviction": 0.70, "marketYesPriceUsdMicro": 400000, "decidedAt": "2026-06-14T11:00:00Z" },
+    { "marketId": "demo-m8", "question": "Will the coin-flip event resolve YES?", "side": "yes", "conviction": 0.50, "marketYesPriceUsdMicro": 500000, "decidedAt": "2026-06-15T10:00:00Z" },
+    { "marketId": "demo-m9", "question": "Will protocol TVL exceed $1B?", "side": "yes", "conviction": 0.75, "marketYesPriceUsdMicro": 650000, "decidedAt": "2026-06-16T13:00:00Z" },
+    { "marketId": "demo-m10", "question": "Will the airdrop be confirmed?", "side": "yes", "conviction": 0.85, "marketYesPriceUsdMicro": 780000, "decidedAt": "2026-06-17T08:00:00Z" },
+    { "marketId": "demo-m11", "question": "Will the policy rate stay above 4%?", "side": "no", "conviction": 0.60, "marketYesPriceUsdMicro": 500000, "decidedAt": "2026-06-18T16:00:00Z" },
+    { "marketId": "demo-m12", "question": "Will event Z occur before month end?", "side": "yes", "conviction": 0.65, "marketYesPriceUsdMicro": 600000, "decidedAt": "2026-06-19T14:00:00Z" }
+  ]
+}

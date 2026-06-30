@@ -1,0 +1,76 @@
+# Architecture Decision Record — agent-accountability-skill
+
+Date: 2026-06-30 · Phase 0 (Recon/Verifier) output · All decisions trace to `VERIFICATION_LEDGER.md`.
+
+## Context
+
+A Claude Code / Codex **building skill** for the Solana AI Kit. It teaches a coding agent to give an
+autonomous Solana agent a **tamper-evident, on-chain-anchored decision ledger** plus a **provable,
+outcome-grounded calibration score** benchmarked against Jupiter Predict resolutions. Addon to the
+core `solana-dev-skill`; delegates program/test/security fundamentals to it.
+
+## Decisions
+
+### D1 — Shape: match `solana-game-skill` exactly
+Standalone repo: `CLAUDE.md`, `README.md`, `LICENSE` (MIT), `install.sh`, `install-custom.sh`,
+`.gitignore`, `.gitmodules`, `agents/`, `commands/`, `rules/`, `skill/` (thin `SKILL.md` router +
+focused `.md` + `solana-dev-skill` **submodule** inside `skill/`). Ledger 1.1–1.9.
+
+### D2 — Submodule mechanism (confirmed, replicate)
+`skill/solana-dev-skill` → `https://github.com/solana-foundation/solana-dev-skill` via `.gitmodules`.
+install scripts copy `skill/*` excluding the submodule, and clone core separately. Ledger 1.2/1.8/1.9.
+
+### D3 — SDK baseline: `@solana/kit` 6.10.0, Node ≥20.18.0
+Aligns with kit + core skill. Anchor demo uses `@solana-program/memo` 0.11.2. Ledger 5.x/4.3.
+
+### D4 — Anchor: SPL Memo on devnet for the demo
+Program ID loaded from `MEMO_PROGRAM_ADDRESS` (never hardcoded). Memo instruction via
+`getAddMemoInstruction`. Devnet RPC is **not** geo-blocked, so a **real signature is producible in
+this environment**. Production paths (minimal PDA, compressed state) are documented roadmap. Ledger 4.x.
+
+### D5 — Ground truth = Jupiter Predict REST `result` field
+`status`/`result` from `GET /markets/{id}` and `GET /events`. Implied prob = `buyYesPriceUsd/1e6`.
+There is **no documented on-chain program** to read resolutions directly (Ledger 3.7), so "ground
+truth" is the REST `result`, not a direct chain read. See Risk-1.
+
+### D6 — Calibration math: pure, deterministic, geo-independent
+Scoring engine (Brier score, edge-over-market, rolling Sharpe-style track record) is a **pure module**
+that runs anywhere on a resolved-outcomes dataset. It performs **no network call itself** — the
+Jupiter adapter is a separate layer that feeds it. This is what makes the read-only path "run globally
+with no geo-blocked call": scoring ≠ fetching.
+
+### D7 — Tamper-evidence: canonical-JSON hash chain
+Deterministic serialization (sorted keys, no floats-as-text ambiguity) → SHA-256 each entry commits to
+prev hash. `verify-chain` recomputes and detects any mutation. Anchor commits the chain head.
+
+## Integration GO/ROADMAP (Ledger §6)
+- **GO:** MCP read-path tool (`@modelcontextprotocol/sdk@1.29.0`); reversal/superseding verdict (internal).
+- **ROADMAP (documented, not built):** x402 pay-per-verify (no verified Solana pkg); SAID binding
+  (interface unverified); ZK/TEE (explicitly out of scope).
+
+## Risks / open decisions
+
+### Risk-1 (BLOCKING for the centerpiece) — real calibration data under a US-IP + geo-block
+The Jupiter Predict REST API blocks US/SK IPs (Ledger 3.6) and exposes resolution only via REST
+(no on-chain path, Ledger 3.7). This environment is on a US IP. Therefore **I cannot fetch a real
+Jupiter Predict resolution dataset from here.** No-fabrication + no-mocks-as-real means the centerpiece
+cannot claim a "real" score off invented data. Options:
+- **(A) Operator-run capture (preferred for a real artifact):** operator runs the shipped adapter once
+  from a permitted (non-US/SK) region; output committed as a labeled **real fixture with provenance**
+  (timestamp, endpoint, market IDs). Scoring then reproduces globally over real data.
+- **(B) Ship scoring engine + clearly-labeled synthetic test fixtures only:** centerpiece proves the
+  *math* on labeled fixtures (never presented as real) + documents the real-capture path. Honest, but
+  no real calibration number in the README.
+- **(C) Find a non-geo-blocked real outcomes source** for binary markets to benchmark against (requires
+  Phase-0-style verification of that source before adoption).
+
+### Risk-2 — skill-bounty submission format unverifiable (Ledger 2.1)
+Repo has only a LICENSE. `SUBMISSION.md` will prepare PR text + a best-effort questionnaire, but the
+exact format must be confirmed with the operator/sponsor before opening the skill-bounty PR.
+
+## What each example will prove
+| Example | Real artifact it produces |
+|---------|---------------------------|
+| `anchor-root-memo.ts` | A **real devnet tx signature** anchoring the chain head; README links it on an explorer. |
+| `verify-and-tamper/` | `verify-chain` PASSES clean, then FAILS after one byte is mutated — deterministic, reproducible. |
+| `score-a-real-market/` | Brier + edge-over-market + Sharpe over a resolved-outcomes dataset, no trade, no geo-blocked call. Real-data provenance per Risk-1 resolution. |

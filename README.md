@@ -1,1 +1,238 @@
-# agent-accountability-skill
+# Agent Accountability Skill for Claude Code
+
+> A Claude Code / Codex skill that gives autonomous Solana agents a **tamper-evident, on-chain-anchored
+> decision ledger** and a **provable, outcome-grounded calibration score**. An addon to
+> [solana-dev-skill](https://github.com/solana-foundation/solana-dev-skill), built for the
+> [Solana AI Kit](https://github.com/solanabr/solana-ai-kit).
+
+## Overview
+
+Existing agent skills help you *build* and *secure* agents. None answer the question that matters once an
+agent is live: **"Can I prove what my agent decided, why, and whether it's actually any good?"**
+
+This skill packages the expert patterns to give an agent:
+
+1. **A tamper-evident decision ledger** — each decision (conviction + inputs + rationale) is recorded
+   *before* the agent acts, in an append-only hash chain. Editing any past entry breaks verification.
+2. **An on-chain anchor** — the chain head is committed on-chain (SPL Memo demo; PDA/compressed for
+   production), so history is tamper-evident against an immutable, timestamped transaction.
+3. **Outcome-grounded calibration** — the agent's recorded convictions are scored against **real
+   outcomes** (Jupiter Predict resolutions), benchmarked against the market-implied probability:
+   **Brier score**, **edge over market**, and a rolling **Sharpe-style track record** — computed
+   read-only, with no trade and no geo-restricted call.
+
+It **extends** the core `solana-dev-skill` and delegates program/test/security fundamentals to it.
+
+## What's Included
+
+### Accountability skills (this addon)
+
+| File | Purpose |
+|------|---------|
+| [verdict-and-chain.md](skill/verdict-and-chain.md) | Verdict schema, canonical JSON, hash chain, verify, reversal |
+| [calibration-scoring.md](skill/calibration-scoring.md) | Brier, edge-over-market, Sharpe, reliability bins |
+| [jupiter-predict-adapter.md](skill/jupiter-predict-adapter.md) | REST endpoints, price→probability, geo-block, capture |
+| [onchain-anchor.md](skill/onchain-anchor.md) | SPL Memo demo + PDA/compressed production paths |
+| [integrations.md](skill/integrations.md) | MCP read tool, reversal (shipped); x402, SAID (roadmap) |
+| [security.md](skill/security.md) | Threat model — what is and isn't proven |
+| [resources.md](skill/resources.md) | Verified links and pinned versions |
+
+### Core skills (from solana-dev-skill)
+
+Vendored as the `skill/solana-dev-skill` git submodule and installed alongside this addon: Anchor /
+Pinocchio programs, frontend, testing (LiteSVM/Mollusk), and program security.
+
+### Runnable reference implementation
+
+| Module | What it is |
+|--------|-----------|
+| `src/canonical.ts`, `src/ledger.ts` | Deterministic JSON + hash-chained ledger (pure) |
+| `src/calibration.ts` | Calibration scoring engine (pure, no network) |
+| `src/jupiter.ts` | Jupiter Predict adapter + provenance-stamped capture |
+| `src/anchor.ts` | On-chain anchor via `@solana/kit` + SPL Memo |
+| `src/mcp-server.ts` | Read-only MCP server (`verify_chain`, `score_calibration`) |
+
+## Installation
+
+### Recommended: Custom Install
+
+```bash
+git clone --recurse-submodules https://github.com/Jennycruzy/agent-accountability-skill
+cd agent-accountability-skill
+./install-custom.sh
+```
+
+Detects an existing `solana-dev` core skill, offers to install it if missing, and lets you choose
+personal (`~/.claude/skills/`) or project (`./.claude/skills/`) scope.
+
+### Standard Install (Automation)
+
+```bash
+./install.sh -y
+```
+
+Installs both `solana-dev` (core) and `agent-accountability` to `~/.claude/skills/` and copies `CLAUDE.md`.
+
+### Install Comparison
+
+| | `install.sh` | `install-custom.sh` |
+|--|--------------|---------------------|
+| Location | `~/.claude/skills/` | personal / project / custom path |
+| Core skill | always installs | detects, then offers |
+| Prompts | `-y` to skip | interactive |
+
+### If You Already Have solana-dev-skill
+
+`install-custom.sh` finds it (in `~/.claude/skills/solana-dev`, `./.claude/skills/solana-dev`, or
+`~/.claude/solana-dev`) and installs only this addon.
+
+### Running the reference implementation
+
+```bash
+npm install          # Node >= 20.18.0
+npm test             # 18 tests: canonical JSON, hash chain + tamper detection, calibration
+npm run verify-chain # builds a chain, verifies it, tampers, shows detection
+npm run score        # calibration report (offline; uses the labeled sample fixture)
+npm run anchor       # anchors the chain head on devnet -> real signature (needs a funded key)
+```
+
+## Default Stack (June 2026)
+
+All versions verified 2026-06-30 (see [VERIFICATION_LEDGER.md](VERIFICATION_LEDGER.md)).
+
+| Layer | Choice | Notes |
+|-------|--------|-------|
+| Client SDK | `@solana/kit` 6.10.0 | Node ≥ 20.18.0; successor to `@solana/web3.js` |
+| Anchor (demo) | `@solana-program/memo` 0.11.2 | program id from `MEMO_PROGRAM_ADDRESS`, not hardcoded |
+| Hashing | SHA-256 over canonical JSON | Node `crypto`; deterministic |
+| Calibration data | Jupiter Predict `api.jup.ag/prediction/v1` | `x-api-key`; **US/SK IP-blocked** |
+| MCP | `@modelcontextprotocol/sdk` 1.29.0 | read-only verify/score tools |
+| Testing | Vitest 2.x | pure spine + mandatory tamper test |
+
+## Agents
+
+| Agent | Model | Purpose |
+|-------|-------|---------|
+| **accountability-architect** | opus | System design: ledger + calibration + anchor strategy |
+| **ledger-engineer** | sonnet | Implement verdict schema, canonical JSON, hash chain, anchor |
+| **calibration-analyst** | sonnet | Scoring math, market benchmarking, interpreting scores |
+
+## Commands
+
+| Command | Description |
+|---------|-------------|
+| `/scaffold-ledger` | Drop the hash-chained decision ledger into a project |
+| `/score-agent` | Score recorded convictions vs real outcomes (Brier, edge, Sharpe) |
+| `/verify-chain` | Recompute the chain and detect tampering |
+| `/anchor-root` | Anchor the chain head to devnet via Memo and print the signature |
+
+## Usage Examples
+
+### Tamper-evidence (offline, deterministic)
+
+```bash
+$ npm run verify-chain
+1. Clean chain (4 entries): verify ok=true brokenAt=null
+2. Tampered entry 1 conviction 0.6 -> 0.99 (without re-signing the chain)
+3. Tampered chain: verify ok=false brokenAt=1 reason="content hash mismatch at entry 1 (entry was altered)"
+```
+
+### Calibration scoring (read-only, global, no trade)
+
+```bash
+$ npm run score
+Brier (agent)        0.1726   (lower is better; 0 = perfect)
+Brier (market)       0.1905
+Edge over market     +0.0179   (>0 ⇒ agent beat the market-implied probability)
+Hit rate             83.3%
+Track record (Sharpe 0.578)   mean per-bet return 0.3980
+```
+
+> The score above runs on a **clearly-labeled synthetic sample** so it works offline for everyone. To
+> score against **real** Jupiter Predict resolutions, run `npm run capture-market` once from a permitted
+> (non-US/SK) region — it writes a provenance-stamped fixture that the example uses automatically. Sample
+> data is never presented as a real track record.
+
+### On-chain anchor (real signature)
+
+```bash
+$ SOLANA_KEYPAIR=~/.config/solana/devnet.json npm run anchor
+Chain head to anchor: 9f3c…
+Anchored on-chain.
+  signature : <signature>
+  explorer  : https://explorer.solana.com/tx/<signature>?cluster=devnet
+```
+
+> **Real anchor signature:** _pending a funded devnet run._ The transaction code is complete and
+> verified against `@solana/kit` 6.10.0; producing the signature requires a funded fee-payer (public
+> devnet faucets are frequently rate-limited — set `SOLANA_KEYPAIR` to a funded devnet wallet). The real
+> signature and explorer link are recorded in [BUILD_LOG.md](BUILD_LOG.md) once produced. No signature is
+> fabricated here.
+
+## Repository Structure
+
+```
+.
+├── CLAUDE.md                       # Claude configuration hub
+├── README.md
+├── LICENSE                         # MIT
+├── install.sh / install-custom.sh
+├── .gitmodules                     # skill/solana-dev-skill submodule
+├── skill/
+│   ├── SKILL.md                    # thin router
+│   ├── verdict-and-chain.md
+│   ├── calibration-scoring.md
+│   ├── jupiter-predict-adapter.md
+│   ├── onchain-anchor.md
+│   ├── integrations.md
+│   ├── security.md
+│   ├── resources.md
+│   └── solana-dev-skill/           # core (submodule)
+├── agents/                         # accountability-architect, ledger-engineer, calibration-analyst
+├── commands/                       # /scaffold-ledger /score-agent /verify-chain /anchor-root
+├── rules/                          # path-scoped TypeScript rules
+├── src/                            # runnable reference implementation
+├── examples/
+│   ├── score-a-real-market/        # centerpiece: read-only calibration
+│   ├── anchor-root-memo.ts         # real devnet signature
+│   └── verify-and-tamper/          # chain-break detection
+├── test/                           # vitest
+├── docs/                           # adr.md, roadmap.md
+├── VERIFICATION_LEDGER.md          # every external fact + source + date
+├── BUILD_LOG.md                    # phase gates + the real anchor signature
+├── AUDIT_REPORT.md                 # self-audit (PASS/FAIL)
+└── SUBMISSION.md                   # PR text + questionnaire
+```
+
+## Development Workflow
+
+### Two-Strike Rule
+
+If the same build, test, or verification step fails **twice** on the same root cause, **STOP**: write the
+exact error, the two attempts, and the options to [BUILD_LOG.md](BUILD_LOG.md), and ask. Do not loop, do
+not silently work around it, do not delete a failing test to make it pass.
+
+### Verify everything
+
+No external fact (endpoint, version, program id, account shape) enters the code unverified. Every one is
+recorded in [VERIFICATION_LEDGER.md](VERIFICATION_LEDGER.md) with its primary source and date.
+
+### Branch convention
+
+`<type>/<scope>-<description>-<DD-MM-YYYY>`, e.g. `feat/agent-accountability-30-06-2026`.
+
+## Related
+
+- [solana-dev-skill](https://github.com/solana-foundation/solana-dev-skill) — core (extended here)
+- [Solana AI Kit](https://github.com/solanabr/solana-ai-kit) — the kit this addon plugs into
+- [Jupiter Predict](https://developers.jup.ag/docs/prediction) — calibration ground truth
+- [SPL Memo](https://www.solana-program.com/docs/memo) — the demo anchor program
+
+## Contributing
+
+Issues and PRs welcome. Keep the non-negotiables: no hardcoding, no fabrication, no mocks presented as
+real, spine before optionals, and the Two-Strike Rule.
+
+## License
+
+MIT — see [LICENSE](LICENSE).
