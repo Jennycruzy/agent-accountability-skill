@@ -41,8 +41,9 @@ It **extends** the core `solana-dev-skill` and delegates program/test/security f
 
 ### Core skills (from solana-dev-skill)
 
-Vendored as the `skill/solana-dev-skill` git submodule and installed alongside this addon: Anchor /
-Pinocchio programs, frontend, testing (LiteSVM/Mollusk), and program security.
+Installed alongside this addon by `install.sh` / `install-custom.sh`: Anchor / Pinocchio programs,
+frontend, testing (LiteSVM/Mollusk), and program security. The core skill is fetched during install so
+this repository can be cloned normally without nested submodules.
 
 ### Runnable reference implementation
 
@@ -61,7 +62,7 @@ Pinocchio programs, frontend, testing (LiteSVM/Mollusk), and program security.
 ### Recommended: Custom Install
 
 ```bash
-git clone --recurse-submodules https://github.com/Jennycruzy/agent-accountability-skill
+git clone https://github.com/Jennycruzy/agent-accountability-skill
 cd agent-accountability-skill
 ./install-custom.sh
 ```
@@ -205,7 +206,6 @@ Anchored on-chain.
 ├── README.md
 ├── LICENSE                         # MIT
 ├── install.sh / install-custom.sh
-├── .gitmodules                     # skill/solana-dev-skill submodule
 ├── skill/
 │   ├── SKILL.md                    # thin router
 │   ├── verdict-and-chain.md
@@ -214,8 +214,7 @@ Anchored on-chain.
 │   ├── onchain-anchor.md
 │   ├── integrations.md
 │   ├── security.md
-│   ├── resources.md
-│   └── solana-dev-skill/           # core (submodule)
+│   └── resources.md
 ├── agents/                         # accountability-architect, ledger-engineer, calibration-analyst
 ├── commands/                       # /scaffold-ledger /score-agent /verify-chain /anchor-root
 ├── rules/                          # path-scoped TypeScript rules

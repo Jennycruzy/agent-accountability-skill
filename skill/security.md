@@ -37,5 +37,5 @@ Be precise about what this system proves and what it does not. Overclaiming is i
 
 ## Delegate program/client security
 Program-level security (account validation, signer checks, CPI safety, reentrancy, overflow) and client
-security fundamentals are **core** concerns. Use [solana-dev-skill](solana-dev-skill/SKILL.md)'s security
+security fundamentals are **core** concerns. Use the installed `solana-dev` core skill's security
 checklist for the anchor program and any wallet integration — this skill does not duplicate it.

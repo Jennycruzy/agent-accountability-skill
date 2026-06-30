@@ -5,7 +5,7 @@ description: Give an autonomous Solana agent a tamper-evident decision ledger wi
 
 # Agent Accountability Skill
 
-> **Extends**: `solana-dev` — Core Solana development (programs, frontend, testing, security). After install, read sibling skill `../solana-dev/SKILL.md`; in this source checkout, the vendored submodule is `solana-dev-skill/SKILL.md`.
+> **Extends**: `solana-dev` — Core Solana development (programs, frontend, testing, security). The installers place it as a sibling skill at `../solana-dev/SKILL.md`.
 
 Answers the one question other skills don't: **"Can I prove what my agent decided, why, and whether it's actually any good?"**
 
@@ -93,7 +93,7 @@ Exact files changed; package deps; build/test commands; for any on-chain example
 - [resources.md](resources.md) — verified links
 
 ### Core (from solana-dev-skill)
-- `../solana-dev/SKILL.md` after install, or `solana-dev-skill/SKILL.md` in this source checkout — programs, frontend, testing, security
+- `../solana-dev/SKILL.md` after install — programs, frontend, testing, security
 
 ---
 

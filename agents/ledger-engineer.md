@@ -33,4 +33,4 @@ You are the **ledger-engineer**, implementing the tamper-evident decision ledger
 6. **Two-strike rule.** Same failure twice → STOP, write the error + attempts, ask.
 
 ## Delegate
-Program scaffolding, account layout, rent, and on-chain tests → [solana-dev-skill](../skill/solana-dev-skill/SKILL.md).
+Program scaffolding, account layout, rent, and on-chain tests → installed `solana-dev` core skill.

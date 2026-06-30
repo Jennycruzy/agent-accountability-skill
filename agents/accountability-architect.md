@@ -33,7 +33,7 @@ calibration score.
 4. **Honest guarantees.** State what the system proves (recorded-and-anchored decisions) and what it does
    not (that the agent executed what it claimed). Do not overclaim.
 5. **Delegate core.** Program development, account layout, testing, and program security go to
-   [solana-dev-skill](../skill/solana-dev-skill/SKILL.md). Do not reinvent them.
+   installed `solana-dev` core skill. Do not reinvent them.
 6. **Two-strike rule.** If a build/verify step fails twice on the same cause, STOP and surface options.
 
 ## Deliverables

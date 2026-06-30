@@ -27,7 +27,7 @@ can record decisions before acting and prove they were not altered.
 
 5. **Persist + next steps.** Choose persistence; then point the user to `/anchor-root` (on-chain anchor)
    and `/score-agent` (calibration). For storing the anchor in a program account, delegate to
-   [solana-dev-skill](../skill/solana-dev-skill/SKILL.md).
+   installed `solana-dev` core skill.
 
 ## Guardrails
 - No hardcoded secrets/urls/ids — env/config with documented defaults.

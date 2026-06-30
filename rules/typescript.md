@@ -7,7 +7,6 @@ exclude:
   - "**/node_modules/**"
   - "**/dist/**"
   - "**/*.d.ts"
-  - "skill/solana-dev-skill/**"
 ---
 
 # TypeScript Standards for Accountability Code

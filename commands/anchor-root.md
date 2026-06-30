@@ -31,5 +31,5 @@ Commit `headHash(chain)` on-chain via a Memo instruction and return a real, expl
 ## Guardrails
 - Devnet first; never airdrop or use an ephemeral key on mainnet.
 - For a production anchor with ownership/queryability, use a minimal PDA program via
-  [solana-dev-skill](../skill/solana-dev-skill/SKILL.md).
+  installed `solana-dev` core skill.
 - Two-strike rule: if funding/anchoring fails twice on the same cause, STOP and surface options.

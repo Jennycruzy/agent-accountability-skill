@@ -129,8 +129,7 @@ install_skill() {
     fi
     mkdir -p "$SKILL_INSTALL_PATH"
     for item in "$SOURCE_DIR"/*; do
-        local base=$(basename "$item")
-        if [ "$base" != "solana-dev-skill" ]; then cp -r "$item" "$SKILL_INSTALL_PATH/"; fi
+        cp -r "$item" "$SKILL_INSTALL_PATH/"
     done
     echo -e "${GREEN}✓${NC} Installed to: $SKILL_INSTALL_PATH"
 }

@@ -114,9 +114,7 @@ if [ -d "$SKILL_PATH" ]; then
 fi
 mkdir -p "$SKILL_PATH"
 for item in "$SOURCE_DIR"/*; do
-    base=$(basename "$item")
-    # Skip the vendored core submodule (installed separately above).
-    if [ "$base" != "solana-dev-skill" ]; then cp -r "$item" "$SKILL_PATH/"; fi
+    cp -r "$item" "$SKILL_PATH/"
 done
 echo -e "  ${GREEN}✓${NC} Installed to $SKILL_PATH"
 

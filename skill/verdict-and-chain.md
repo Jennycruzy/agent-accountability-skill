@@ -84,4 +84,4 @@ and itself part of the chain. See [integrations.md](integrations.md) for the rev
 ## What to delegate
 
 Persisting the ledger (DB, file, account) and any program that stores the anchor are core concerns —
-use [solana-dev-skill](solana-dev-skill/SKILL.md) for program/account/testing patterns.
+use the installed `solana-dev` core skill for program/account/testing patterns.

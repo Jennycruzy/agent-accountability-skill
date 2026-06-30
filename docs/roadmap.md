@@ -7,7 +7,7 @@ the skill ships only what was verified to current.
 
 ### Production anchor: minimal PDA program
 Replace the Memo demo with a tiny program holding one account per agent: `{ head, count, updatedAt }`.
-Queryable, access-controlled, ~constant rent. Build via `solana-dev-skill` (Anchor/Pinocchio). Verify the
+Queryable, access-controlled, ~constant rent. Build via installed `solana-dev` core skill (Anchor/Pinocchio). Verify the
 current program toolchain at adoption time.
 
 ### Production anchor: compressed state

@@ -43,7 +43,7 @@ and whether it's actually any good?"
 | MCP / x402 / SAID / reversal | [integrations.md](skill/integrations.md) |
 | Threat model / guarantees | [security.md](skill/security.md) |
 | Links / versions | [resources.md](skill/resources.md) |
-| **Anchor/Pinocchio program, program testing, program security** | [solana-dev-skill](skill/solana-dev-skill/SKILL.md) |
+| **Anchor/Pinocchio program, program testing, program security** | installed `solana-dev` core skill |
 
 ## Commands
 `/scaffold-ledger`, `/score-agent`, `/verify-chain`, `/anchor-root`.

@@ -3,7 +3,7 @@
 Verified links and pinned versions (checked 2026-06-30; refreshed against npm registry 2026-06-30).
 
 ## Core skill (delegate to this)
-- solana-dev-skill — https://github.com/solana-foundation/solana-dev-skill (vendored as the `solana-dev-skill` submodule)
+- solana-dev-skill — https://github.com/solana-foundation/solana-dev-skill (installed as sibling `solana-dev` by the installers)
 - Solana AI Kit — https://github.com/solanabr/solana-ai-kit
 
 ## SDKs (pinned)
